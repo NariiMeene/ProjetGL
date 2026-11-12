@@ -44,7 +44,7 @@
                 <version>0.0.8</version>
                 <configuration>
                     <!-- Remplace "demo" par le nom exact de ta classe principale -->
-                    <mainClass>demo</mainClass>
+                    <mainClass>Frontend.AuthentificationView</mainClass>
                 </configuration>
             </plugin>
         </plugins>
