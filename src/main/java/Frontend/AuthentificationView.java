@@ -1,7 +1,7 @@
 
 package Frontend;
 import ui.Theme;
-
+import Logique.AuthentificationLogique;
 import atlantafx.base.theme.*;
 import io.github.palexdev.materialfx.controls.*;
 import io.github.palexdev.materialfx.enums.*;
@@ -17,8 +17,11 @@ import javafx.stage.*;
 
 public class AuthentificationView extends Application {
 
-    public void start(Stage stage){
+     private double xOffset = 0;
+     private double yOffset = 0;
 
+    public void start(Stage stage){
+    
         //theme atlantaFX
         Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
 
@@ -131,18 +134,7 @@ public class AuthentificationView extends Application {
             "-fx-background-radius: 6;" +
             "-fx-cursor: hand;"
         );
-        loginBtn.setOnAction(e -> {
-            String user = usernameField.getText().trim();
-            String pass = passwordField.getText();
-            if (user.isEmpty() || pass.isEmpty()) {
-                statusLabel.setText("Veuillez remplir tous les champs.");
-                statusLabel.setVisible(true);
-            } else {
-                statusLabel.setStyle("-fx-text-fill: #4ade80; -fx-font-size: 12px;");
-                statusLabel.setText("Connexion réussie pour " + user + "...");
-                statusLabel.setVisible(true);
-            }
-        });
+        new AuthentificationLogique(usernameField, passwordField, statusLabel, loginBtn);
 
         Hyperlink createAccountLink = new Hyperlink("Créer un nouveau compte ?");
         createAccountLink.setStyle("-fx-text-fill: #60a5fa; -fx-border-color: transparent; -fx-font-size: 12px;");
@@ -157,14 +149,22 @@ public class AuthentificationView extends Application {
 
         
 
-
-
         StackPane root = new StackPane(mainCard);
         root.setPadding(new Insets(25));
 
         // 3. Conteneur transparent externe (pour afficher l'ombre portée sans coupure)
         root.setStyle("-fx-background-color: transparent;");
 
+
+          // 4. Déplacement de la fenêtre à la souris
+        mainCard.setOnMousePressed(e -> {
+            xOffset = e.getSceneX();
+            yOffset = e.getSceneY();
+        });
+        mainCard.setOnMouseDragged(e -> {
+            stage.setX(e.getScreenX() - xOffset);
+            stage.setY(e.getScreenY() - yOffset);
+        });
 
         Scene scene = new Scene(root,780,460);
         //bordure transparante
