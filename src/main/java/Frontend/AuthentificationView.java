@@ -15,16 +15,14 @@ import javafx.scene.paint.*;
 import javafx.scene.shape.*;
 import javafx.stage.*;
 
-public class AuthentificationView extends Application {
+public class AuthentificationView  {
 
      private double xOffset = 0;
      private double yOffset = 0;
 
-    public void start(Stage stage){
+    public Scene Scene(Stage stage){
     
-        //theme atlantaFX
-        Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
-
+      
         //carte principale
         BorderPane mainCard = new BorderPane();
         mainCard.setPrefSize(780, 460);
@@ -169,15 +167,9 @@ public class AuthentificationView extends Application {
         Scene scene = new Scene(root,780,460);
         //bordure transparante
         scene.setFill(Color.TRANSPARENT);
-        stage.initStyle(StageStyle.TRANSPARENT);
+        return scene;
 
-        stage.setScene(scene);
-        stage.setTitle("Authentification");
-        stage.show();
         
     }
 
-public static void main(String[] args) {
-        launch(args);
-    }
 }
