@@ -18,10 +18,26 @@ public class Theme {
           "-fx-background-color: #e74c3c; -fx-text-fill: white; -fx-font-weight: bold;" +
             "-fx-background-radius: 50; -fx-min-width: 28; -fx-min-height: 28;" +
             "-fx-max-width: 28; -fx-max-height: 28; -fx-cursor: hand; -fx-font-size: 12px;";*/
-    
+   public static final String underline_field =
+        "-fx-background-color: transparent;" +
+        "-fx-control-inner-background: transparent;" +
+        "-fx-background-insets: 0;" +
+        "-fx-background-radius: 0;" +
+        "-fx-border-color: transparent transparent #3482c4 transparent;" +
+        "-fx-border-width: 0 0 2 0;" +
+        "-fx-border-insets: 0;" +
+        "-fx-border-radius: 0;" +
+        "-fx-focus-color: transparent;" +
+        "-fx-faint-focus-color: transparent;" +
+        "-fx-text-fill: white;" +
+        "-fx-prompt-text-fill: #8a9bb0;" +
+        "-fx-highlight-fill: #3482c4;" +
+        "-fx-padding: 8 2 8 2;";
 
 
 
 
 
 }
+
+
