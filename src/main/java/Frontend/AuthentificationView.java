@@ -68,18 +68,26 @@ public class AuthentificationView extends Application {
         HBox windowControls = new HBox(8);
         windowControls.setAlignment(Pos.CENTER_RIGHT);
 
-       /*  Button btnMinimize = new Button("—");
-        btnMinimize.setStyle(Theme.BOUTON_QUATERNAIRE);
+        Button btnMinimize = new Button("\u2013");
+        btnMinimize.setStyle(Theme.BOUTON_Reduit);
         btnMinimize.setOnAction(e -> stage.setIconified(true));
 
-        Button btnClose = new Button("✕");
-        btnClose.setStyle(Theme.BOUTON_QUINAIRE);
+        // □ : agrandir / restaurer
+        Button btnMaximize = new Button("\u25A1");   // □
+        btnMaximize.setStyle(Theme.BOUTON_AGRANDIR);
+        btnMaximize.setOnAction(e -> {
+        boolean max = !stage.isMaximized();
+        stage.setMaximized(max);
+        btnMaximize.setText(max ? "\u2750" : "\u25A1");   // ❐ quand agrandi, □ sinon
+});
+        Button btnClose = new Button("\u00D7");
+        btnClose.setStyle(Theme.BOUTON_Close);
 
         
         btnClose.setOnMouseEntered(e -> btnClose.setStyle(btnClose.getStyle().replace("#e74c3c", "#ff5e4d")));
         btnClose.setOnMouseExited(e -> btnClose.setStyle(btnClose.getStyle().replace("#ff5e4d", "#e74c3c")));
         btnClose.setOnAction(e -> System.exit(0));
-        windowControls.getChildren().addAll(btnMinimize, btnClose);*/
+        windowControls.getChildren().addAll(btnMinimize,btnMaximize,btnClose);
 
         // --- Formulaire centré ---
         VBox formBox = new VBox(18);
@@ -159,7 +167,7 @@ public class AuthentificationView extends Application {
 
 
         Scene scene = new Scene(root,780,460);
-        
+        //bordure transparante
         scene.setFill(Color.TRANSPARENT);
         stage.initStyle(StageStyle.TRANSPARENT);
 
