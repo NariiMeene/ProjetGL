@@ -14,7 +14,7 @@ public class main extends Application {
         Application.setUserAgentStylesheet(new PrimerDark().getUserAgentStylesheet());
         stage.initStyle(StageStyle.TRANSPARENT);
 
-        stage.setScene(new AuthentificationView().Scene(stage));
+        stage.setScene(new AuthentificationView().getScene(stage));
         stage.setTitle("VoyageORG");
         stage.show();
     }

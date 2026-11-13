@@ -1,16 +1,16 @@
 package ui;
 
 public class Theme {
-    public static final String BOUTON_PRIMAIRE =
+    public static final String BOUTON_CARTE =
         "-fx-background-color: #162d47; -fx-text-fill: white;" +
         "-fx-font-weight: bold; -fx-background-radius: 6; -fx-cursor: hand;";
-    public static final String BOUTON_SECONDAIRE =
+    public static final String BOUTON_MARQUE =
          "-fx-background-color: rgba(10, 20, 32, 0.45);" +
          "-fx-background-radius: 16 0 0 16;";
-    public static final String BOUTON_TERTIAIRE =
+    public static final String BOUTON_LOGO =
          "-fx-font-size: 135px; -fx-font-weight: 900; -fx-text-fill: #0d1d30;" +
          "-fx-font-family: 'Segoe UI Black', 'Arial Black', sans-serif;";
-    public static final String BOUTON_Reduit =
+    public static final String BOUTON_REDUIRE =
          "-fx-background-color: rgba(255, 255, 255, 0.12);" +
         "-fx-background-radius: 20;" +
         "-fx-border-color: transparent;" +
@@ -56,6 +56,29 @@ public class Theme {
         "-fx-padding: 8 2 8 2;";
        
 
+        public static final String BTN_PRIMAIRE =
+    "-fx-background-color: #2563eb;" +
+    "-fx-text-fill: white;" +
+    "-fx-font-weight: bold;" +
+    "-fx-font-size: 14px;" +
+    "-fx-background-radius: 6;" +
+    "-fx-cursor: hand;";
+
+    
+public static final String TITRE =
+    "-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #3482c4;";
+
+public static final String MESSAGE_ERREUR =
+    "-fx-text-fill: #f87171; -fx-font-size: 12px;";
+
+public static final String MESSAGE_SUCCES =
+    "-fx-text-fill: #4ade80; -fx-font-size: 12px;";
+
+public static final String MARQUE_NOM =
+    "-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #e2e8f0;";
+
+public static final String MARQUE_SOUS_TITRE =
+    "-fx-font-size: 13px; -fx-text-fill: #64748b;";
 
 
 

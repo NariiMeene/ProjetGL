@@ -1,4 +1,5 @@
 Logique\AuthentificationLogique.class
 Frontend\AuthentificationView.class
+ui\BarreFenetre.class
 Demarrage\main.class
 ui\Theme.class
