@@ -43,32 +43,94 @@ public class CadreView {
         return scene;
     }
 
-         private HBox creerNavigation(Stage stage) {
+     private HBox creerNavigation(Stage stage) {
+        return creerNavigation(stage, "Accueil");
+    }
+
+    private HBox creerNavigation(Stage stage, String ongletActif) {
         HBox nav = new HBox(6);
         nav.setAlignment(Pos.CENTER_LEFT);
         nav.setPadding(new Insets(14, 24, 14, 24));
 
         Label logo = new Label("VoyaBus");
         logo.setStyle(Theme.LOGO_NAV);
-        HBox.setMargin(logo,new Insets(20, 200, 0, 0));
+        HBox.setMargin(logo, new Insets(20, 120, 0, 0));
+
+        boolean estGerant = Logique.AuthentificationLogique.utilisateurConnecte != null
+                && "ADMIN".equals(Logique.AuthentificationLogique.utilisateurConnecte.getRole());
+
+        var btnAccueil = Composants.boutonNav("Accueil", "Accueil".equals(ongletActif));
+        var btnVoyages = Composants.boutonNav("Voyages", "Voyages".equals(ongletActif));
+        var btnBus = Composants.boutonNav("Bus", "Bus".equals(ongletActif));
+        var btnClients = Composants.boutonNav("Passagers", "Passagers".equals(ongletActif));
+        var btnReservations = Composants.boutonNav("Réservations", "Réservations".equals(ongletActif));
+        var btnAdmin = Composants.boutonNav("Administration", "Administration".equals(ongletActif));
+        var btnDestinations = Composants.boutonNav("Destinations", "Destinations".equals(ongletActif));
+
+        // Navigation + mise à jour propre de la pilule blanche via Composants.boutonNav
+        btnAccueil.setOnAction(e -> {
+            carte.setTop(creerNavigation(stage, "Accueil"));
+            setContenu(new AccueilView());
+        });
+
+        btnVoyages.setOnAction(e -> {
+            carte.setTop(creerNavigation(stage, "Voyages"));
+            setContenu(new VoyageView());
+        });
+
+        btnClients.setOnAction(e -> {
+            carte.setTop(creerNavigation(stage, "Passagers"));
+            setContenu(new PassagersView());
+        });
+
+        btnReservations.setOnAction(e -> {
+            carte.setTop(creerNavigation(stage, "Réservations"));
+            setContenu(new ReservationsView());
+        });
+
+        btnBus.setOnAction(e -> {
+            carte.setTop(creerNavigation(stage, "Bus"));
+            setContenu(new BusView());
+        });
+
+        btnDestinations.setOnAction(e -> {
+            carte.setTop(creerNavigation(stage, "Destinations"));
+            setContenu(new DestinationsView());
+        });
+
+        btnAdmin.setOnAction(e -> {
+            carte.setTop(creerNavigation(stage, "Administration"));
+            setContenu(new AdministrationView());
+        });
+
+        // Masquer les onglets réservés au Gérant si c'est un Agent
+        btnBus.setVisible(estGerant);
+        btnBus.setManaged(estGerant);
+        btnAdmin.setVisible(estGerant);
+        btnAdmin.setManaged(estGerant);
+        btnDestinations.setVisible(estGerant);
+        btnDestinations.setManaged(estGerant);
 
         Region espace = new Region();
         HBox.setHgrow(espace, Priority.ALWAYS);
 
         nav.getChildren().addAll(
             logo,
-            Composants.boutonNav("Accueil",true),
-            Composants.boutonNav("Voyages",false),
-            Composants.boutonNav("Bus",false),
-            Composants.boutonNav("Clients",false),
-            Composants.boutonNav("Réservations",false),
-            Composants.boutonNav("Administration",false),
+            btnAccueil,
+            btnVoyages,
+            btnBus,
+            btnDestinations,
+            btnClients,
+            btnReservations,
+            btnAdmin,
             espace,
             new BarreFenetre(stage)
         );
         return nav;
-    
-}
+    }
+
+
+
 
     public void setContenu(Node contenu) {
         carte.setCenter(contenu);
