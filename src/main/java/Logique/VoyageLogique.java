@@ -3,6 +3,7 @@ package Logique;
 import Modeles.Destination;
 import Modeles.Voyage;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,7 +18,8 @@ public class VoyageLogique {
         Voyage v1 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), LocalTime.of(8, 0), 4, 800.0, 18, "01234-126-06");
         Voyage v2 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), LocalTime.of(10, 30), 8, 2200.0, 30, "04589-125-16");
         Voyage v3 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), LocalTime.of(14, 0), 5, 1500.0, 12, "08712-124-31");
-        Voyage v4 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), LocalTime.of(16, 45), 3, 500.0, 25, "09921-126-06");
+        // Même bus que v1 ("01234-126-06"), mais le lendemain : valide !
+        Voyage v4 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), LocalTime.of(16, 45), 3, 500.0, 25, "01234-126-06");
 
         List<Destination> dests = new DestinationLogique().getToutesLesDestinations();
         if (dests != null && !dests.isEmpty()) {
@@ -49,10 +51,27 @@ public class VoyageLogique {
                 .orElse(null);
     }
 
-    public boolean estBusDejaAffecte(String matricule) {
-        if (matricule == null) return false;
-        return listeVoyages.stream()
-                .anyMatch(v -> v.getMatricule() != null && v.getMatricule().equalsIgnoreCase(matricule.trim()));
+    // Vérifie si le bus est disponible sur le créneau [dateDepart + heureDepart, + duree]
+    public boolean estBusDisponible(String matricule, LocalDate dateDepart, LocalTime heureDepart, int duree) {
+        if (matricule == null || dateDepart == null || heureDepart == null || duree <= 0) {
+            return false;
+        }
+        LocalDateTime debutNouv = LocalDateTime.of(dateDepart, heureDepart);
+        LocalDateTime finNouv = debutNouv.plusHours(duree);
+
+        for (Voyage v : listeVoyages) {
+            if (v.getMatricule() != null && v.getMatricule().equalsIgnoreCase(matricule.trim()) && v.getDateDepart() != null) {
+                LocalTime heureEx = v.getHeureDepart() != null ? v.getHeureDepart() : LocalTime.of(8, 0);
+                LocalDateTime debutEx = LocalDateTime.of(v.getDateDepart(), heureEx);
+                LocalDateTime finEx = debutEx.plusHours(v.getDuree());
+
+                boolean chevauchement = debutNouv.isBefore(finEx) && finNouv.isAfter(debutEx);
+                if (debutNouv.equals(debutEx) || chevauchement) {
+                    return false; // Le bus est déjà en voyage sur ce créneau
+                }
+            }
+        }
+        return true;
     }
 
     public List<Voyage> rechercherVoyages(String requete) {
@@ -75,7 +94,8 @@ public class VoyageLogique {
                 || matricule == null || matricule.trim().isEmpty()) {
             return false;
         }
-        if (estBusDejaAffecte(matricule)) {
+        // Un bus peut faire plusieurs voyages, mais pas sur deux créneaux qui se chevauchent
+        if (!estBusDisponible(matricule, dateDepart, heureDepart, duree)) {
             return false;
         }
 
