@@ -1,7 +1,9 @@
 package Logique;
 
+import Modeles.Destination;
 import Modeles.Voyage;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -12,14 +14,45 @@ public class VoyageLogique {
     private static int compteurCode = 1;
 
     static {
-        listeVoyages.add(new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), 4, 800.0, 18, "01234-126-06"));
-        listeVoyages.add(new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), 8, 2200.0, 30, "04589-125-16"));
-        listeVoyages.add(new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), 5, 1500.0, 12, "08712-124-31"));
-        listeVoyages.add(new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), 3, 500.0, 25, "01234-126-06"));
+        Voyage v1 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), LocalTime.of(8, 0), 4, 800.0, 18, "01234-126-06");
+        Voyage v2 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), LocalTime.of(10, 30), 8, 2200.0, 30, "04589-125-16");
+        Voyage v3 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), LocalTime.of(14, 0), 5, 1500.0, 12, "08712-124-31");
+        Voyage v4 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), LocalTime.of(16, 45), 3, 500.0, 25, "09921-126-06");
+
+        List<Destination> dests = new DestinationLogique().getToutesLesDestinations();
+        if (dests != null && !dests.isEmpty()) {
+            v1.ajouterDestination(dests.get(0));
+            if (dests.size() > 1) {
+                v1.ajouterDestination(dests.get(1));
+                v2.ajouterDestination(dests.get(1));
+            }
+            if (dests.size() > 2) {
+                v3.ajouterDestination(dests.get(2));
+            }
+            v4.ajouterDestination(dests.get(0));
+        }
+
+        listeVoyages.add(v1);
+        listeVoyages.add(v2);
+        listeVoyages.add(v3);
+        listeVoyages.add(v4);
     }
 
     public List<Voyage> getTousLesVoyages() {
         return listeVoyages;
+    }
+
+    public Voyage rechercherParCode(int codeVoyage) {
+        return listeVoyages.stream()
+                .filter(v -> v.getCodevoyage() == codeVoyage)
+                .findFirst()
+                .orElse(null);
+    }
+
+    public boolean estBusDejaAffecte(String matricule) {
+        if (matricule == null) return false;
+        return listeVoyages.stream()
+                .anyMatch(v -> v.getMatricule() != null && v.getMatricule().equalsIgnoreCase(matricule.trim()));
     }
 
     public List<Voyage> rechercherVoyages(String requete) {
@@ -30,17 +63,52 @@ public class VoyageLogique {
 
         return listeVoyages.stream()
                 .filter(v -> String.valueOf(v.getCodevoyage()).contains(r)
+                        || (v.getCodeDest() != null && v.getCodeDest().toLowerCase().contains(r))
                         || (v.getDateDepart() != null && v.getDateDepart().toString().contains(r))
+                        || (v.getHeureDepart() != null && v.getHeureDepart().toString().contains(r))
                         || (v.getMatricule() != null && v.getMatricule().toLowerCase().contains(r)))
                 .collect(Collectors.toList());
     }
 
-    public boolean ajouterVoyage(LocalDate dateDepart, int duree, double prix, String matricule) {
-        if (!estGerant() || dateDepart == null || duree <= 0 || prix < 0 || matricule == null || matricule.trim().isEmpty()) {
+    public boolean ajouterVoyage(LocalDate dateDepart, LocalTime heureDepart, int duree, double prix, String matricule, List<Destination> destinations) {
+        if (!estGerant() || dateDepart == null || heureDepart == null || duree <= 0 || prix < 0
+                || matricule == null || matricule.trim().isEmpty()) {
             return false;
         }
-        listeVoyages.add(new Voyage(compteurCode++, dateDepart, duree, prix, 0, matricule.trim()));
+        if (estBusDejaAffecte(matricule)) {
+            return false;
+        }
+
+        Voyage nouveauVoyage = new Voyage(compteurCode++, dateDepart, heureDepart, duree, prix, 0, matricule.trim());
+        if (destinations != null) {
+            for (Destination d : destinations) {
+                nouveauVoyage.ajouterDestination(d);
+            }
+        }
+        listeVoyages.add(nouveauVoyage);
         return true;
+    }
+
+    public boolean ajouterVoyage(LocalDate dateDepart, int duree, double prix, String matricule, List<Destination> destinations) {
+        return ajouterVoyage(dateDepart, LocalTime.of(8, 0), duree, prix, matricule, destinations);
+    }
+
+    public boolean affecterDestination(int codeVoyage, Destination destination) {
+        if (!estGerant() || destination == null) return false;
+        Voyage v = rechercherParCode(codeVoyage);
+        if (v == null) return false;
+        boolean dejaPresente = v.getDestinations().stream()
+                .anyMatch(d -> d.getCode() == destination.getCode());
+        if (dejaPresente) return false;
+        v.ajouterDestination(destination);
+        return true;
+    }
+
+    public boolean retirerDestination(int codeVoyage, int codeDestination) {
+        if (!estGerant()) return false;
+        Voyage v = rechercherParCode(codeVoyage);
+        if (v == null) return false;
+        return v.getDestinations().removeIf(d -> d.getCode() == codeDestination);
     }
 
     public boolean supprimerVoyage(Voyage voyage) {

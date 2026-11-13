@@ -1,7 +1,10 @@
 package Frontend;
-
 import Logique.AuthentificationLogique;
+import Logique.BusLogique;
+import Logique.DestinationLogique;
 import Logique.VoyageLogique;
+import Modeles.Bus;
+import Modeles.Destination;
 import Modeles.Voyage;
 import io.github.palexdev.materialfx.controls.MFXButton;
 import javafx.collections.FXCollections;
@@ -9,23 +12,27 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
-import javafx.scene.layout.*;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import ui.Composants;
 import ui.Theme;
+
 import java.time.LocalDate;
-import Modeles.Bus;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+import java.util.Collections;
 import java.util.stream.Collectors;
-import Logique.BusLogique;
-
-
-
 
 public class VoyageView extends VBox {
 
     private final VoyageLogique voyageLogique = new VoyageLogique();
     private final BusLogique busLogique = new BusLogique();
+    private final DestinationLogique destinationLogique = new DestinationLogique();
     private final TableView<Voyage> tableVoyages = new TableView<>();
-    private final TextField champRecherche = Composants.champRecherche("Code, date ou matricule bus...");
+    private final TextField champRecherche = Composants.champRecherche("Code, code dest, date, heure ou matricule...");
+    private final ComboBox<Bus> busCombo = new ComboBox<>();
 
     public VoyageView() {
         super(18);
@@ -35,7 +42,7 @@ public class VoyageView extends VBox {
                 && ("ADMIN".equalsIgnoreCase(AuthentificationLogique.utilisateurConnecte.getRole())
                 || "gerant".equalsIgnoreCase(AuthentificationLogique.utilisateurConnecte.getRole()));
 
-        // 1. En-tête : Titre à gauche + Recherche rapide instantanée à droite
+        // 1. En-tête
         Label titre = new Label(estGerant ? "Gestion des Voyages" : "Consultation des Voyages");
         titre.setStyle(Theme.TITRE_PAGE);
 
@@ -54,7 +61,7 @@ public class VoyageView extends VBox {
 
         getChildren().addAll(enTete, tableVoyages);
 
-        // 3. Formulaire d'ajout rapide (visible uniquement pour le Gérant / ADMIN)
+        // 3. Formulaire d'ajout rapide (Gérant / ADMIN uniquement)
         if (estGerant) {
             getChildren().add(creerBarreAjout());
         }
@@ -64,8 +71,14 @@ public class VoyageView extends VBox {
         TableColumn<Voyage, Integer> colCode = new TableColumn<>("Code");
         colCode.setCellValueFactory(new PropertyValueFactory<>("codevoyage"));
 
+        TableColumn<Voyage, String> colCodeDest = new TableColumn<>("Code Dest");
+        colCodeDest.setCellValueFactory(new PropertyValueFactory<>("codeDest"));
+
         TableColumn<Voyage, LocalDate> colDate = new TableColumn<>("Date de départ");
         colDate.setCellValueFactory(new PropertyValueFactory<>("dateDepart"));
+
+        TableColumn<Voyage, LocalTime> colHeure = new TableColumn<>("Heure");
+        colHeure.setCellValueFactory(new PropertyValueFactory<>("heureDepart"));
 
         TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (h)");
         colDuree.setCellValueFactory(new PropertyValueFactory<>("duree"));
@@ -79,7 +92,7 @@ public class VoyageView extends VBox {
         TableColumn<Voyage, String> colMatricule = new TableColumn<>("Bus (Matricule)");
         colMatricule.setCellValueFactory(new PropertyValueFactory<>("matricule"));
 
-        tableVoyages.getColumns().addAll(colCode, colDate, colDuree, colPrix, colInscrits, colMatricule);
+        tableVoyages.getColumns().addAll(colCode, colCodeDest, colDate, colHeure, colDuree, colPrix, colInscrits, colMatricule);
         tableVoyages.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
         // Colonne Supprimer réservée au Gérant (ADMIN)
@@ -94,6 +107,7 @@ public class VoyageView extends VBox {
                         if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage #" + v.getCodevoyage() + " ?")) {
                             voyageLogique.supprimerVoyage(v);
                             rafraichirTableau();
+                            rafraichirBusDisponibles(); // Libère le bus pour un autre voyage
                         }
                     });
                 }
@@ -109,51 +123,72 @@ public class VoyageView extends VBox {
     }
 
     private HBox creerBarreAjout() {
+        ComboBox<Destination> destCombo = new ComboBox<>(FXCollections.observableArrayList(
+                destinationLogique.getToutesLesDestinations()
+        ));
+        destCombo.setPromptText("Destination");
+        destCombo.setPrefWidth(155);
+
         DatePicker datePicker = new DatePicker(LocalDate.now().plusDays(1));
-        datePicker.setPromptText("Date de départ");
-        datePicker.setPrefWidth(150);
+        datePicker.setPromptText("Date départ");
+        datePicker.setPrefWidth(135);
+
+        TextField heureField = new TextField();
+        heureField.setPromptText("Heure (HH:mm)");
+        heureField.setPrefWidth(115);
 
         TextField dureeField = new TextField();
         dureeField.setPromptText("Durée (h)");
-        dureeField.setPrefWidth(100);
+        dureeField.setPrefWidth(85);
 
         TextField prixField = new TextField();
         prixField.setPromptText("Prix (DA)");
-        prixField.setPrefWidth(110);
+        prixField.setPrefWidth(95);
 
-        ComboBox<Bus> busCombo = new ComboBox<>(FXCollections.observableArrayList(
-                busLogique.getTousLesBus().stream()
-                        .filter(b -> "En service".equalsIgnoreCase(b.getEtat()))
-                        .collect(Collectors.toList())
-        ));
-        busCombo.setPromptText("Choisir un bus en service");
-        busCombo.setPrefWidth(240);
+        busCombo.setPromptText("Bus disponible");
+        busCombo.setPrefWidth(200);
+        rafraichirBusDisponibles();
 
         MFXButton btnAjouter = new MFXButton("+ Ajouter");
         btnAjouter.setStyle(Theme.BTN_PRIMAIRE);
         btnAjouter.setOnAction(e -> {
             try {
+                Destination destSelectionnee = destCombo.getValue();
                 LocalDate date = datePicker.getValue();
+                LocalTime heure = LocalTime.parse(heureField.getText().trim()); // Format "08:30"
                 int duree = Integer.parseInt(dureeField.getText().trim());
                 double prix = Double.parseDouble(prixField.getText().trim());
                 Bus busSelectionne = busCombo.getValue();
 
-                if (date != null && duree > 0 && prix >= 0 && busSelectionne != null) {
-                    if (voyageLogique.ajouterVoyage(date, duree, prix, busSelectionne.getMatricule())) {
+                if (destSelectionnee != null && date != null && duree > 0 && prix >= 0 && busSelectionne != null) {
+                    if (voyageLogique.ajouterVoyage(date, heure, duree, prix, busSelectionne.getMatricule(),
+                            Collections.singletonList(destSelectionnee))) {
                         rafraichirTableau();
+                        rafraichirBusDisponibles(); // Retire ce bus de la liste des bus disponibles
+                        destCombo.getSelectionModel().clearSelection();
+                        heureField.clear();
                         dureeField.clear();
                         prixField.clear();
                         busCombo.getSelectionModel().clearSelection();
                     }
                 }
-            } catch (NumberFormatException ignored) {
-                // Durée ou prix invalide
+            } catch (DateTimeParseException | NumberFormatException ignored) {
+                // Heure (ex: 08:30), durée ou prix invalide
             }
         });
 
-        HBox box = new HBox(10, datePicker, dureeField, prixField, busCombo, btnAjouter);
+        HBox box = new HBox(8, destCombo, datePicker, heureField, dureeField, prixField, busCombo, btnAjouter);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
+    }
+
+    private void rafraichirBusDisponibles() {
+        busCombo.setItems(FXCollections.observableArrayList(
+                busLogique.getTousLesBus().stream()
+                        .filter(b -> "En service".equalsIgnoreCase(b.getEtat()))
+                        .filter(b -> !voyageLogique.estBusDejaAffecte(b.getMatricule()))
+                        .collect(Collectors.toList())
+        ));
     }
 
     private void rafraichirTableau() {
