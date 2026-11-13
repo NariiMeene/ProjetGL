@@ -14,6 +14,7 @@ import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import javafx.util.StringConverter;
+import ui.Composants;
 import ui.Theme;
 
 public class ReservationsView extends VBox {
@@ -150,9 +151,8 @@ public class ReservationsView extends VBox {
 
         TableColumn<Reservation, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
-            private final Button btnAnnuler = new Button("Annuler");
+           private final Button btnAnnuler = Composants.boutonSupprimer("Annuler");
             {
-                btnAnnuler.setStyle("-fx-background-color: #d9534f; -fx-text-fill: white; -fx-cursor: hand;");
                 btnAnnuler.setOnAction(e -> {
                     Reservation r = getTableView().getItems().get(getIndex());
                     reservationLogique.annulerReservation(r);

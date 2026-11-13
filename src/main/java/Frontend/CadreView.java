@@ -66,6 +66,7 @@ public class CadreView {
         var btnReservations = Composants.boutonNav("Réservations", "Réservations".equals(ongletActif));
         var btnAdmin = Composants.boutonNav("Administration", "Administration".equals(ongletActif));
         var btnDestinations = Composants.boutonNav("Destinations", "Destinations".equals(ongletActif));
+        var btnDeconnexion = Composants.boutonDeconnexion("Déconnexion");
 
         // Navigation + mise à jour propre de la pilule blanche via Composants.boutonNav
         btnAccueil.setOnAction(e -> {
@@ -103,6 +104,11 @@ public class CadreView {
             setContenu(new AdministrationView());
         });
 
+        btnDeconnexion.setOnAction(e -> {
+            Logique.AuthentificationLogique.utilisateurConnecte = null;
+            stage.setScene(new AuthentificationView().getScene(stage));
+        });
+
         // Masquer les onglets réservés au Gérant si c'est un Agent
         btnBus.setVisible(estGerant);
         btnBus.setManaged(estGerant);
@@ -124,6 +130,7 @@ public class CadreView {
             btnReservations,
             btnAdmin,
             espace,
+            btnDeconnexion,
             new BarreFenetre(stage)
         );
         return nav;

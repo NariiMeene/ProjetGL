@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
+import ui.Composants;
 import ui.Theme;
 
 public class PassagersView extends VBox {
@@ -64,13 +65,14 @@ public class PassagersView extends VBox {
 
         TableColumn<Passager, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
-            private final Button btnSuppr = new Button("Supprimer");
+           private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
             {
-                btnSuppr.setStyle("-fx-background-color: #d9534f; -fx-text-fill: white; -fx-cursor: hand;");
                 btnSuppr.setOnAction(e -> {
                     Passager p = getTableView().getItems().get(getIndex());
-                    passagerLogique.supprimerPassager(p);
-                    rafraichirTableau("");
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer ce passager ?")) {
+                        passagerLogique.supprimerPassager(p);
+                        rafraichirTableau("");
+                    }
                 });
             }
 

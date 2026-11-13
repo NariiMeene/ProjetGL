@@ -10,6 +10,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
+import ui.Composants;
 import ui.Theme;
 
 public class VoyageView extends VBox {
@@ -86,15 +87,16 @@ public class VoyageView extends VBox {
         if (estGerant) {
             TableColumn<Voyage, Void> colAction = new TableColumn<>("Action");
             colAction.setCellFactory(param -> new TableCell<>() {
-                private final Button btnSuppr = new Button("Supprimer");
-                {
-                    btnSuppr.setStyle("-fx-background-color: #d9534f; -fx-text-fill: white; -fx-cursor: hand;");
-                    btnSuppr.setOnAction(e -> {
-                        Voyage v = getTableView().getItems().get(getIndex());
+                private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+            {
+                btnSuppr.setOnAction(e -> {
+                    Voyage v = getTableView().getItems().get(getIndex());
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage " + v.getVilleDepart() + " → " + v.getVilleArrivee() + " ?")) {
                         voyageLogique.supprimerVoyage(v);
-                        rafraichirTableau("", "");
-                    });
-                }
+                        rafraichirTableau("","");
+                    }
+                });
+            }
 
                 @Override
                 protected void updateItem(Void item, boolean empty) {

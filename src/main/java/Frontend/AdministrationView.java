@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
+import ui.Composants;
 import ui.Theme;
 
 public class AdministrationView extends VBox {
@@ -49,17 +50,18 @@ public class AdministrationView extends VBox {
 
         TableColumn<Utilisateur, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
-            private final Button btnSuppr = new Button("Supprimer");
+          private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
             {
-                btnSuppr.setStyle("-fx-background-color: #d9534f; -fx-text-fill: white; -fx-cursor: hand;");
                 btnSuppr.setOnAction(e -> {
                     Utilisateur u = getTableView().getItems().get(getIndex());
-                    if (!authLogique.supprimerUtilisateur(u)) {
-                        messageErreur.setText("Impossible de supprimer le compte actuellement connecté.");
-                        messageErreur.setVisible(true);
-                    } else {
-                        messageErreur.setVisible(false);
-                        rafraichirTableau();
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer l'utilisateur " + u.getNomComplet() + " ?")) {
+                        if (!authLogique.supprimerUtilisateur(u)) {
+                            messageErreur.setText("Impossible de supprimer le compte actuellement connecté.");
+                            messageErreur.setVisible(true);
+                        } else {
+                            messageErreur.setVisible(false);
+                            rafraichirTableau();
+                        }
                     }
                 });
             }

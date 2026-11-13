@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
+import ui.Composants;
 import ui.Theme;
 
 public class BusView extends VBox {
@@ -51,14 +52,11 @@ public class BusView extends VBox {
 
         TableColumn<Bus, Void> colActions = new TableColumn<>("Actions");
         colActions.setCellFactory(param -> new TableCell<>() {
-            private final Button btnEtat = new Button("Changer état");
-            private final Button btnSuppr = new Button("Supprimer");
-            private final HBox box = new HBox(8, btnEtat, btnSuppr);
+           private final Button btnEtat = Composants.boutonActionTable("Changer état");
+            private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+            private final HBox conteneur = new HBox(8, btnEtat, btnSuppr);
 
             {
-                btnEtat.setStyle("-fx-background-color: #2b8be6; -fx-text-fill: white; -fx-cursor: hand;");
-                btnSuppr.setStyle("-fx-background-color: #d9534f; -fx-text-fill: white; -fx-cursor: hand;");
-
                 btnEtat.setOnAction(e -> {
                     Bus b = getTableView().getItems().get(getIndex());
                     busLogique.basculerEtat(b);
@@ -67,15 +65,17 @@ public class BusView extends VBox {
 
                 btnSuppr.setOnAction(e -> {
                     Bus b = getTableView().getItems().get(getIndex());
-                    busLogique.supprimerBus(b);
-                    rafraichirTableau();
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le bus " + b.getMatricule() + " ?")) {
+                        busLogique.supprimerBus(b);
+                        rafraichirTableau();
+                    }
                 });
             }
 
             @Override
             protected void updateItem(Void item, boolean empty) {
                 super.updateItem(item, empty);
-                setGraphic(empty ? null : box);
+                setGraphic(empty ? null : conteneur);
             }
         });
 

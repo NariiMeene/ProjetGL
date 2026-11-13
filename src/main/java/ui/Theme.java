@@ -115,6 +115,80 @@ public static final String NAV_BTN_ACTIF =
     "-fx-cursor: hand;" +
     "-fx-focus-color: transparent; -fx-faint-focus-color: transparent;";
 
+
+public static final String BTN_DECONNEXION =
+            "-fx-background-color: rgba(239, 68, 68, 0.15);" +
+            "-fx-text-fill: #f87171;" +
+            "-fx-font-weight: bold;" +
+            "-fx-background-radius: 16;" +
+            "-fx-padding: 6 14 6 14;" +
+            "-fx-cursor: hand;";
+
+    public static final String BTN_DECONNEXION_SURVOL =
+            "-fx-background-color: rgba(239, 68, 68, 0.30);" +
+            "-fx-text-fill: #fca5a5;" +
+            "-fx-font-weight: bold;" +
+            "-fx-background-radius: 16;" +
+            "-fx-padding: 6 14 6 14;" +
+            "-fx-cursor: hand;";
+
+
+    // Ajoutez d'autres styles ici selon vos besoins
+
+    // Bouton d'ajout / validation principal (formulaires en bas de page)
+    public static final String BTN_AJOUT =
+            "-fx-background-color: #2563eb;" +
+            "-fx-text-fill: white;" +
+            "-fx-font-weight: bold;" +
+            "-fx-background-radius: 10;" +
+            "-fx-padding: 8 16 8 16;" +
+            "-fx-cursor: hand;";
+
+    public static final String BTN_AJOUT_SURVOL =
+            "-fx-background-color: #1d4ed8;" +
+            "-fx-text-fill: white;" +
+            "-fx-font-weight: bold;" +
+            "-fx-background-radius: 10;" +
+            "-fx-padding: 8 16 8 16;" +
+            "-fx-cursor: hand;";
+
+    // Bouton Supprimer / Annuler dans les tableaux (pilule rouge moderne)
+    public static final String BTN_DANGER_TABLE =
+            "-fx-background-color: rgba(239, 68, 68, 0.16);" +
+            "-fx-text-fill: #f87171;" +
+            "-fx-font-weight: bold;" +
+            "-fx-font-size: 12px;" +
+            "-fx-background-radius: 8;" +
+            "-fx-padding: 5 12 5 12;" +
+            "-fx-cursor: hand;";
+
+    public static final String BTN_DANGER_TABLE_SURVOL =
+            "-fx-background-color: #ef4444;" +
+            "-fx-text-fill: white;" +
+            "-fx-font-weight: bold;" +
+            "-fx-font-size: 12px;" +
+            "-fx-background-radius: 8;" +
+            "-fx-padding: 5 12 5 12;" +
+            "-fx-cursor: hand;";
+
+    // Bouton Modifier / Changer état dans les tableaux (pilule bleue/ambre)
+    public static final String BTN_ACTION_TABLE =
+            "-fx-background-color: rgba(59, 130, 246, 0.16);" +
+            "-fx-text-fill: #60a5fa;" +
+            "-fx-font-weight: bold;" +
+            "-fx-font-size: 12px;" +
+            "-fx-background-radius: 8;" +
+            "-fx-padding: 5 12 5 12;" +
+            "-fx-cursor: hand;";
+
+    public static final String BTN_ACTION_TABLE_SURVOL =
+            "-fx-background-color: #3b82f6;" +
+            "-fx-text-fill: white;" +
+            "-fx-font-weight: bold;" +
+            "-fx-font-size: 12px;" +
+            "-fx-background-radius: 8;" +
+            "-fx-padding: 5 12 5 12;" +
+            "-fx-cursor: hand;";
 }
 
 

@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
+import ui.Composants;
 import ui.Theme;
 
 public class DestinationsView extends VBox {
@@ -48,13 +49,14 @@ public class DestinationsView extends VBox {
 
         TableColumn<Destination, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
-            private final Button btnSuppr = new Button("Supprimer");
+           private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
             {
-                btnSuppr.setStyle("-fx-background-color: #d9534f; -fx-text-fill: white; -fx-cursor: hand;");
                 btnSuppr.setOnAction(e -> {
                     Destination d = getTableView().getItems().get(getIndex());
-                    destinationLogique.supprimerDestination(d);
-                    rafraichirTableau();
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer cette destination ?")) {
+                        destinationLogique.supprimerDestination(d);
+                        rafraichirTableau();
+                    }
                 });
             }
 
