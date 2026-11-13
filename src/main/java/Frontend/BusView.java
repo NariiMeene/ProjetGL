@@ -11,19 +11,30 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
+import java.util.stream.Collectors;
+import javafx.scene.layout.Region;
 
 public class BusView extends VBox {
 
     private final BusLogique busLogique = new BusLogique();
     private final TableView<Bus> tableBus = new TableView<>();
+    private final TextField champRecherche = Composants.champRecherche("Matricule, modèle ou état...");
 
     public BusView() {
         super(18);
         setPadding(new Insets(24));
 
-        // 1. Titre
+        // 1. En-tête : Titre à gauche + Recherche rapide instantanée à droite
         Label titre = new Label("Gestion du Parc de Bus");
         titre.setStyle(Theme.TITRE_PAGE);
+
+        Region espace = new Region();
+        HBox.setHgrow(espace, Priority.ALWAYS);
+
+        champRecherche.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
+
+        HBox enTete = new HBox(12, titre, espace, champRecherche);
+        enTete.setAlignment(Pos.CENTER_LEFT);
 
         // 2. Tableau des bus
         configurerTableau();
@@ -31,7 +42,7 @@ public class BusView extends VBox {
         VBox.setVgrow(tableBus, Priority.ALWAYS);
 
         // 3. Barre d'ajout d'un nouveau bus
-        getChildren().addAll(titre, tableBus, creerBarreAjout());
+        getChildren().addAll(enTete, tableBus, creerBarreAjout());
     }
 
     private void configurerTableau() {
@@ -52,7 +63,7 @@ public class BusView extends VBox {
 
         TableColumn<Bus, Void> colActions = new TableColumn<>("Actions");
         colActions.setCellFactory(param -> new TableCell<>() {
-           private final Button btnEtat = Composants.boutonActionTable("Changer état");
+            private final Button btnEtat = Composants.boutonActionTable("Changer état");
             private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
             private final HBox conteneur = new HBox(8, btnEtat, btnSuppr);
 
@@ -120,7 +131,20 @@ public class BusView extends VBox {
     }
 
     private void rafraichirTableau() {
-        tableBus.setItems(FXCollections.observableArrayList(busLogique.getTousLesBus()));
+        String requete = champRecherche.getText() == null ? "" : champRecherche.getText().trim().toLowerCase();
+        var tous = busLogique.getTousLesBus();
+
+        if (requete.isEmpty()) {
+            tableBus.setItems(FXCollections.observableArrayList(tous));
+        } else {
+            var filtres = tous.stream()
+                    .filter(b -> (b.getId() != null && b.getId().toLowerCase().contains(requete))
+                            || (b.getMatricule() != null && b.getMatricule().toLowerCase().contains(requete))
+                            || (b.getModele() != null && b.getModele().toLowerCase().contains(requete))
+                            || (b.getEtat() != null && b.getEtat().toLowerCase().contains(requete)))
+                    .collect(Collectors.toList());
+            tableBus.setItems(FXCollections.observableArrayList(filtres));
+        }
         tableBus.refresh();
     }
 }

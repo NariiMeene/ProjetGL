@@ -14,6 +14,7 @@ import ui.Composants;
 import ui.Theme;
 import javafx.scene.layout.Region;
 
+
 public class VoyageView extends VBox {
 
     private final VoyageLogique voyageLogique = new VoyageLogique();
