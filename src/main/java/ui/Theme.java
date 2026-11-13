@@ -64,7 +64,7 @@ public class Theme {
     "-fx-background-radius: 6;" +
     "-fx-cursor: hand;";
 
-    
+
 public static final String TITRE =
     "-fx-font-size: 24px; -fx-font-weight: bold; -fx-text-fill: #3482c4;";
 
@@ -80,7 +80,40 @@ public static final String MARQUE_NOM =
 public static final String MARQUE_SOUS_TITRE =
     "-fx-font-size: 13px; -fx-text-fill: #64748b;";
 
+//ACCUEIL
+public static final String CARTE =
+    "-fx-background-color: linear-gradient(to bottom right, #0b1623, #162d47);" +
+    "-fx-background-radius: 16;" +
+    "-fx-border-color: rgba(52, 130, 196, 0.25);" +
+    "-fx-border-radius: 16;" +
+    "-fx-border-width: 1;";
 
+public static final String LOGO_NAV =
+    "-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #e2e8f0;";
+
+public static final String TITRE_PAGE =
+    "-fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #e2e8f0;";
+
+public static final String NAV_BTN =
+    "-fx-background-color: transparent; -fx-text-fill: #9fb3c8;" +
+    "-fx-font-size: 13px; -fx-padding: 8 16 8 16;" +
+    "-fx-background-radius: 20; -fx-background-insets: 0;" +
+    "-fx-cursor: hand;" +
+    "-fx-focus-color: transparent; -fx-faint-focus-color: transparent;";
+
+public static final String NAV_BTN_SURVOL =
+    "-fx-background-color: rgba(255,255,255,0.08); -fx-text-fill: white;" +
+    "-fx-font-size: 13px; -fx-padding: 8 16 8 16;" +
+    "-fx-background-radius: 20; -fx-background-insets: 0;" +
+    "-fx-cursor: hand;" +
+    "-fx-focus-color: transparent; -fx-faint-focus-color: transparent;";
+
+public static final String NAV_BTN_ACTIF =
+    "-fx-background-color: #e2e8f0; -fx-text-fill: #0f1f33;" +
+    "-fx-font-size: 13px; -fx-font-weight: bold; -fx-padding: 8 16 8 16;" +
+    "-fx-background-radius: 20; -fx-background-insets: 0;" +
+    "-fx-cursor: hand;" +
+    "-fx-focus-color: transparent; -fx-faint-focus-color: transparent;";
 
 }
 

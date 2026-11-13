@@ -7,22 +7,20 @@ import javafx.scene.control.TextField;
 
 public class AuthentificationLogique {
 
-    public AuthentificationLogique(TextField usernameField, PasswordField passwordField,
-                                   Label statusLabel, MFXButton loginBtn) {
+   public AuthentificationLogique(TextField usernameField, PasswordField passwordField,
+                               Label statusLabel, MFXButton loginBtn, Runnable onSucces) {
 
-        loginBtn.setOnAction(e -> {
-            String user = usernameField.getText().trim();
-            String pass = passwordField.getText();
-            if (user.isEmpty() || pass.isEmpty()) {
-                statusLabel.setText("Veuillez remplir tous les champs.");
-                statusLabel.setVisible(true);
-            } else {
-                statusLabel.setStyle("-fx-text-fill: #4ade80; -fx-font-size: 12px;");
-                statusLabel.setText("Connexion réussie pour " + user + "...");
-                statusLabel.setVisible(true);
-            }
-        });
-    }
+    loginBtn.setOnAction(e -> {
+        String user = usernameField.getText().trim();
+        String pass = passwordField.getText();
+        if (user.isEmpty() || pass.isEmpty()) {
+            statusLabel.setText("Veuillez remplir tous les champs.");
+            statusLabel.setVisible(true);
+        } else {
+            onSucces.run();
+        }
+    });
+}
 }
     
 

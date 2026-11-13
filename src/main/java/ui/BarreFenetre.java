@@ -46,5 +46,9 @@ public class BarreFenetre extends HBox {
         stage.setY(e.getScreenY() - decalage[1]);
     });
 
+    setOpacity(0);
+    setOnMouseEntered(e -> setOpacity(1));
+    setOnMouseExited(e -> setOpacity(0));
+
     }
 }

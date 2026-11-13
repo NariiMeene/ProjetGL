@@ -93,7 +93,12 @@ public class AuthentificationView  {
         MFXButton loginBtn = new MFXButton("Se connecter");
         loginBtn.setPrefSize(290, 40);
         loginBtn.setStyle(Theme.BTN_PRIMAIRE);
-        new AuthentificationLogique(usernameField, passwordField, statusLabel, loginBtn);
+        new AuthentificationLogique(usernameField, passwordField, statusLabel, loginBtn,
+    () -> {
+        stage.setScene(new CadreView().creerScene(stage));
+        stage.sizeToScene();
+        stage.centerOnScreen();
+    });
 
         formBox.getChildren().addAll(usersIcon, signInTitle, usernameField, passwordField, statusLabel, loginBtn);
 
