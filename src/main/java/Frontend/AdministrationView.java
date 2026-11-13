@@ -11,20 +11,30 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
+import java.util.stream.Collectors;
 
 public class AdministrationView extends VBox {
 
     private final AuthentificationLogique authLogique = new AuthentificationLogique();
     private final TableView<Utilisateur> tableUtilisateurs = new TableView<>();
     private final Label messageErreur = new Label();
+    private final TextField champRecherche = Composants.champRecherche("Identifiant, nom ou rôle...");
 
     public AdministrationView() {
         super(18);
         setPadding(new Insets(24));
 
-        // 1. Titre
+        // 1. En-tête : Titre à gauche + Recherche rapide instantanée à droite
         Label titre = new Label("Gestion des Comptes Agents & Gérants");
         titre.setStyle(Theme.TITRE_PAGE);
+
+        Region espace = new Region();
+        HBox.setHgrow(espace, Priority.ALWAYS);
+
+        champRecherche.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
+
+        HBox enTete = new HBox(12, titre, espace, champRecherche);
+        enTete.setAlignment(Pos.CENTER_LEFT);
 
         // 2. Tableau des comptes
         configurerTableau();
@@ -35,7 +45,7 @@ public class AdministrationView extends VBox {
         messageErreur.setStyle(Theme.MESSAGE_ERREUR);
         messageErreur.setVisible(false);
 
-        getChildren().addAll(titre, tableUtilisateurs, messageErreur, creerBarreAjout());
+        getChildren().addAll(enTete, tableUtilisateurs, messageErreur, creerBarreAjout());
     }
 
     private void configurerTableau() {
@@ -50,7 +60,7 @@ public class AdministrationView extends VBox {
 
         TableColumn<Utilisateur, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
-          private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+            private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
             {
                 btnSuppr.setOnAction(e -> {
                     Utilisateur u = getTableView().getItems().get(getIndex());
@@ -110,8 +120,18 @@ public class AdministrationView extends VBox {
     }
 
     private void rafraichirTableau() {
-        tableUtilisateurs.setItems(FXCollections.observableArrayList(
-                authLogique.getTousLesUtilisateurs()
-        ));
+        String requete = champRecherche.getText() == null ? "" : champRecherche.getText().trim().toLowerCase();
+        var tous = authLogique.getTousLesUtilisateurs();
+
+        if (requete.isEmpty()) {
+            tableUtilisateurs.setItems(FXCollections.observableArrayList(tous));
+        } else {
+            var filtres = tous.stream()
+                    .filter(u -> (u.getNomUtilisateur() != null && u.getNomUtilisateur().toLowerCase().contains(requete))
+                            || (u.getNomComplet() != null && u.getNomComplet().toLowerCase().contains(requete))
+                            || (u.getRole() != null && u.getRole().toLowerCase().contains(requete)))
+                    .collect(Collectors.toList());
+            tableUtilisateurs.setItems(FXCollections.observableArrayList(filtres));
+        }
     }
 }

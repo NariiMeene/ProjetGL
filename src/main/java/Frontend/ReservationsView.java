@@ -17,7 +17,7 @@ import javafx.util.StringConverter;
 import ui.Composants;
 import ui.Theme;
 import java.util.stream.Collectors;
-import javafx.scene.layout.Region;
+
 
 public class ReservationsView extends VBox {
 

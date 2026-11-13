@@ -12,7 +12,7 @@ import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
 import java.util.stream.Collectors;
-import javafx.scene.layout.Region;
+
 
 public class BusView extends VBox {
 

@@ -12,7 +12,7 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
-import javafx.scene.layout.Region;
+
 
 
 public class VoyageView extends VBox {

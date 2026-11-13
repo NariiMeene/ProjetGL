@@ -11,19 +11,29 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
+import java.util.stream.Collectors;
 
 public class DestinationsView extends VBox {
 
     private final DestinationLogique destinationLogique = new DestinationLogique();
     private final TableView<Destination> tableDestinations = new TableView<>();
+    private final TextField champRecherche = Composants.champRecherche("Ville, wilaya ou gare...");
 
     public DestinationsView() {
         super(18);
         setPadding(new Insets(24));
 
-        // 1. Titre
+        // 1. En-tête : Titre à gauche + Recherche rapide instantanée à droite
         Label titre = new Label("Gestion des Destinations");
         titre.setStyle(Theme.TITRE_PAGE);
+
+        Region espace = new Region();
+        HBox.setHgrow(espace, Priority.ALWAYS);
+
+        champRecherche.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
+
+        HBox enTete = new HBox(12, titre, espace, champRecherche);
+        enTete.setAlignment(Pos.CENTER_LEFT);
 
         // 2. Tableau des destinations
         configurerTableau();
@@ -31,7 +41,7 @@ public class DestinationsView extends VBox {
         VBox.setVgrow(tableDestinations, Priority.ALWAYS);
 
         // 3. Formulaire d'ajout rapide
-        getChildren().addAll(titre, tableDestinations, creerBarreAjout());
+        getChildren().addAll(enTete, tableDestinations, creerBarreAjout());
     }
 
     private void configurerTableau() {
@@ -49,7 +59,7 @@ public class DestinationsView extends VBox {
 
         TableColumn<Destination, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
-           private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+            private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
             {
                 btnSuppr.setOnAction(e -> {
                     Destination d = getTableView().getItems().get(getIndex());
@@ -100,8 +110,19 @@ public class DestinationsView extends VBox {
     }
 
     private void rafraichirTableau() {
-        tableDestinations.setItems(FXCollections.observableArrayList(
-                destinationLogique.getToutesLesDestinations()
-        ));
+        String requete = champRecherche.getText() == null ? "" : champRecherche.getText().trim().toLowerCase();
+        var toutes = destinationLogique.getToutesLesDestinations();
+
+        if (requete.isEmpty()) {
+            tableDestinations.setItems(FXCollections.observableArrayList(toutes));
+        } else {
+            var filtrees = toutes.stream()
+                    .filter(d -> (d.getId() != null && d.getId().toLowerCase().contains(requete))
+                            || (d.getVille() != null && d.getVille().toLowerCase().contains(requete))
+                            || (d.getWilaya() != null && d.getWilaya().toLowerCase().contains(requete))
+                            || (d.getGareRoutiere() != null && d.getGareRoutiere().toLowerCase().contains(requete)))
+                    .collect(Collectors.toList());
+            tableDestinations.setItems(FXCollections.observableArrayList(filtrees));
+        }
     }
 }
