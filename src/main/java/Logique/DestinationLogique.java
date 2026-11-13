@@ -7,36 +7,35 @@ import java.util.List;
 public class DestinationLogique {
 
     private static List<Destination> listeDestinations = new ArrayList<>();
+    private static int compteurCode = 1;
 
     static {
-        listeDestinations.add(new Destination("DST-01", "Béjaïa", "06 - Béjaïa", "Gare Routière Nouvelle Ville"));
-        listeDestinations.add(new Destination("DST-02", "Alger", "16 - Alger", "Gare Routière Caroubier"));
-        listeDestinations.add(new Destination("DST-03", "Oran", "31 - Oran", "Gare Routière El Bahia"));
-        listeDestinations.add(new Destination("DST-04", "Constantine", "25 - Constantine", "Gare Routière Sahraoui"));
-        listeDestinations.add(new Destination("DST-05", "Sétif", "19 - Sétif", "Gare Routière El Hidhab"));
+        // Données temporaires alignées sur la BDD (code auto-incrémenté)
+        listeDestinations.add(new Destination(compteurCode++, "Alger"));
+        listeDestinations.add(new Destination(compteurCode++, "Béjaïa"));
+        listeDestinations.add(new Destination(compteurCode++, "Oran"));
+        listeDestinations.add(new Destination(compteurCode++, "Constantine"));
     }
 
     public List<Destination> getToutesLesDestinations() {
         return listeDestinations;
     }
 
-    public boolean ajouterDestination(Destination nouvelle) {
-        if (estGerant()) {
-            listeDestinations.add(nouvelle);
-            return true;
+    public boolean ajouterDestination(String nomVille) {
+        if (nomVille == null || nomVille.trim().isEmpty()) {
+            return false;
         }
-        return false;
+        String villePropre = nomVille.trim();
+        for (Destination d : listeDestinations) {
+            if (d.getNomVille().equalsIgnoreCase(villePropre)) {
+                return false; // Évite les doublons de ville
+            }
+        }
+        listeDestinations.add(new Destination(compteurCode++, villePropre));
+        return true;
     }
 
-    public boolean supprimerDestination(Destination destination) {
-        if (estGerant()) {
-            return listeDestinations.remove(destination);
-        }
-        return false;
-    }
-
-    private boolean estGerant() {
-        return AuthentificationLogique.utilisateurConnecte != null
-                && "ADMIN".equals(AuthentificationLogique.utilisateurConnecte.getRole());
+    public void supprimerDestination(Destination destination) {
+        listeDestinations.remove(destination);
     }
 }

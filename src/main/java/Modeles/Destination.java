@@ -1,25 +1,22 @@
 package Modeles;
 
 public class Destination {
-    private String id;
-    private String ville;
-    private String wilaya;
-    private String gareRoutiere;
+    private int code;
+    private String nomVille;
 
-    public Destination(String id, String ville, String wilaya, String gareRoutiere) {
-        this.id = id;
-        this.ville = ville;
-        this.wilaya = wilaya;
-        this.gareRoutiere = gareRoutiere;
+    public Destination(int code, String nomVille) {
+        this.code = code;
+        this.nomVille = nomVille;
     }
 
-    public String getId() { return id; }
-    public String getVille() { return ville; }
-    public String getWilaya() { return wilaya; }
-    public String getGareRoutiere() { return gareRoutiere; }
+    public int getCode() { return code; }
+    public void setCode(int code) { this.code = code; }
+
+    public String getNomVille() { return nomVille; }
+    public void setNomVille(String nomVille) { this.nomVille = nomVille; }
 
     @Override
     public String toString() {
-        return ville + " (" + gareRoutiere + ")";
+        return code + " - " + nomVille;
     }
 }

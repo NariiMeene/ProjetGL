@@ -17,6 +17,7 @@ import javafx.util.StringConverter;
 import ui.Composants;
 import ui.Theme;
 import java.util.stream.Collectors;
+import java.time.LocalDate;
 
 
 public class ReservationsView extends VBox {
@@ -28,7 +29,7 @@ public class ReservationsView extends VBox {
     private final TableView<Reservation> tableReservations = new TableView<>();
     private final ComboBox<Voyage> comboVoyages = new ComboBox<>();
     private final Label messageErreur = new Label();
-    private final TextField champRecherche = Composants.champRecherche("Billet, passager, trajet ou date...");
+    private final TextField champRecherche = Composants.champRecherche("N° passager, nom, tél, code voyage ou bus...");
 
     public ReservationsView() {
         super(18);
@@ -54,7 +55,7 @@ public class ReservationsView extends VBox {
 
         ComboBox<Passager> comboPassagers = new ComboBox<>();
         comboPassagers.setPromptText("Sélectionner le passager...");
-        comboPassagers.setPrefWidth(240);
+        comboPassagers.setPrefWidth(250);
         comboPassagers.setItems(FXCollections.observableArrayList(passagerLogique.getTousLesPassagers()));
 
         recherchePassager.textProperty().addListener((obs, ancienTexte, nouveauTexte) -> {
@@ -66,15 +67,11 @@ public class ReservationsView extends VBox {
             }
         });
 
-        // 3. Sélection du voyage et nombre de places
+        // 3. Sélection du voyage (1 ligne dans Effectuer = 1 passager inscrit)
         comboVoyages.setPromptText("Choisir un voyage...");
-        comboVoyages.setPrefWidth(310);
+        comboVoyages.setPrefWidth(340);
         configurerAffichageComboVoyage();
         rafraichirComboVoyages();
-
-        TextField placesField = new TextField("1");
-        placesField.setPromptText("Places");
-        placesField.setPrefWidth(65);
 
         MFXButton btnInscrire = new MFXButton("Valider l'inscription");
         btnInscrire.setStyle(Theme.BTN_PRIMAIRE);
@@ -83,34 +80,26 @@ public class ReservationsView extends VBox {
         messageErreur.setVisible(false);
 
         btnInscrire.setOnAction(e -> {
-            try {
-                int nbPlaces = Integer.parseInt(placesField.getText().trim());
-                String erreur = reservationLogique.inscrirePassager(
-                        comboPassagers.getValue(),
-                        comboVoyages.getValue(),
-                        nbPlaces
-                );
+            String erreur = reservationLogique.inscrirePassager(
+                    comboPassagers.getValue(),
+                    comboVoyages.getValue()
+            );
 
-                if (erreur != null) {
-                    messageErreur.setText(erreur);
-                    messageErreur.setVisible(true);
-                } else {
-                    messageErreur.setVisible(false);
-                    placesField.setText("1");
-                    recherchePassager.clear();
-                    rafraichirTableau();
-                    rafraichirComboVoyages();
-                }
-            } catch (NumberFormatException ex) {
-                messageErreur.setText("Nombre de places invalide.");
+            if (erreur != null) {
+                messageErreur.setText(erreur);
                 messageErreur.setVisible(true);
+            } else {
+                messageErreur.setVisible(false);
+                recherchePassager.clear();
+                rafraichirTableau();
+                rafraichirComboVoyages();
             }
         });
 
-        HBox barreInscription = new HBox(10, recherchePassager, comboPassagers, comboVoyages, placesField, btnInscrire);
+        HBox barreInscription = new HBox(10, recherchePassager, comboPassagers, comboVoyages, btnInscrire);
         barreInscription.setAlignment(Pos.CENTER_LEFT);
 
-        // 4. Tableau des réservations enregistrées
+        // 4. Tableau des réservations enregistrées (jointure Effectuer <-> Passager <-> Voyage)
         configurerTableau();
         rafraichirTableau();
         VBox.setVgrow(tableReservations, Priority.ALWAYS);
@@ -123,8 +112,8 @@ public class ReservationsView extends VBox {
             @Override
             public String toString(Voyage v) {
                 if (v == null) return "";
-                return v.getId() + " : " + v.getVilleDepart() + " → " + v.getVilleArrivee()
-                        + " (" + v.getDate() + " " + v.getHeure() + ") - " + v.getPlacesDisponibles() + " places";
+                return "Voyage #" + v.getCodevoyage() + " | Départ : " + v.getDateDepart()
+                        + " | Bus : " + v.getMatricule() + " (" + v.getNbpersonneInscrite() + " inscrits - " + v.getPrix() + " DA)";
             }
 
             @Override
@@ -141,31 +130,35 @@ public class ReservationsView extends VBox {
     }
 
     private void configurerTableau() {
-        TableColumn<Reservation, String> colId = new TableColumn<>("N° Billet");
-        colId.setCellValueFactory(new PropertyValueFactory<>("id"));
+        TableColumn<Reservation, Integer> colNumPassager = new TableColumn<>("N° Passager");
+        colNumPassager.setCellValueFactory(new PropertyValueFactory<>("numPassager"));
 
         TableColumn<Reservation, String> colPassager = new TableColumn<>("Passager");
         colPassager.setCellValueFactory(new PropertyValueFactory<>("nomPassager"));
 
-        TableColumn<Reservation, String> colTrajet = new TableColumn<>("Voyage");
-        colTrajet.setCellValueFactory(new PropertyValueFactory<>("trajetInfo"));
+        TableColumn<Reservation, String> colTel = new TableColumn<>("Téléphone");
+        colTel.setCellValueFactory(new PropertyValueFactory<>("telephonePassager"));
 
-        TableColumn<Reservation, Integer> colPlaces = new TableColumn<>("Places");
-        colPlaces.setCellValueFactory(new PropertyValueFactory<>("nombrePlaces"));
+        TableColumn<Reservation, Integer> colCodeVoyage = new TableColumn<>("Code Voyage");
+        colCodeVoyage.setCellValueFactory(new PropertyValueFactory<>("codeVoyage"));
 
-        TableColumn<Reservation, Double> colMontant = new TableColumn<>("Total (DA)");
-        colMontant.setCellValueFactory(new PropertyValueFactory<>("montantTotal"));
+        TableColumn<Reservation, LocalDate> colDate = new TableColumn<>("Date de départ");
+        colDate.setCellValueFactory(new PropertyValueFactory<>("dateDepart"));
 
-        TableColumn<Reservation, String> colDate = new TableColumn<>("Date d'achat");
-        colDate.setCellValueFactory(new PropertyValueFactory<>("dateReservation"));
+        TableColumn<Reservation, String> colBus = new TableColumn<>("Bus (Matricule)");
+        colBus.setCellValueFactory(new PropertyValueFactory<>("matriculeBus"));
+
+        TableColumn<Reservation, Double> colPrix = new TableColumn<>("Prix (DA)");
+        colPrix.setCellValueFactory(new PropertyValueFactory<>("prixVoyage"));
 
         TableColumn<Reservation, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
             private final Button btnAnnuler = Composants.boutonSupprimer("Annuler");
+
             {
                 btnAnnuler.setOnAction(e -> {
                     Reservation r = getTableView().getItems().get(getIndex());
-                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment annuler cette réservation ?")) {
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment annuler l'inscription de " + r.getNomPassager() + " sur le voyage #" + r.getCodeVoyage() + " ?")) {
                         reservationLogique.annulerReservation(r);
                         rafraichirTableau();
                         rafraichirComboVoyages();
@@ -180,24 +173,14 @@ public class ReservationsView extends VBox {
             }
         });
 
-        tableReservations.getColumns().addAll(colId, colPassager, colTrajet, colPlaces, colMontant, colDate, colAction);
+        tableReservations.getColumns().addAll(colNumPassager, colPassager, colTel, colCodeVoyage, colDate, colBus, colPrix, colAction);
         tableReservations.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
     private void rafraichirTableau() {
-        String requete = champRecherche.getText() == null ? "" : champRecherche.getText().trim().toLowerCase();
-        var toutes = reservationLogique.getToutesLesReservations();
-
-        if (requete.isEmpty()) {
-            tableReservations.setItems(FXCollections.observableArrayList(toutes));
-        } else {
-            var filtrees = toutes.stream()
-                    .filter(r -> (r.getId() != null && r.getId().toLowerCase().contains(requete))
-                            || (r.getNomPassager() != null && r.getNomPassager().toLowerCase().contains(requete))
-                            || (r.getTrajetInfo() != null && r.getTrajetInfo().toLowerCase().contains(requete))
-                            || (r.getDateReservation() != null && r.getDateReservation().toLowerCase().contains(requete)))
-                    .collect(Collectors.toList());
-            tableReservations.setItems(FXCollections.observableArrayList(filtrees));
-        }
+        String requete = champRecherche.getText() == null ? "" : champRecherche.getText();
+        tableReservations.setItems(FXCollections.observableArrayList(
+                reservationLogique.rechercherReservations(requete)
+        ));
     }
 }

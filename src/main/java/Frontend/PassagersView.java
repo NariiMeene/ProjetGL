@@ -17,7 +17,7 @@ public class PassagersView extends VBox {
 
     private final PassagerLogique passagerLogique = new PassagerLogique();
     private final TableView<Passager> tablePassagers = new TableView<>();
-    private final TextField champRecherche = Composants.champRecherche("Nom, téléphone ou CNI...");
+    private final TextField champRecherche = Composants.champRecherche("N°, nom, prénom, adresse ou tél...");
 
     public PassagersView() {
         super(18);
@@ -35,7 +35,7 @@ public class PassagersView extends VBox {
         HBox enTete = new HBox(12, titre, espace, champRecherche);
         enTete.setAlignment(Pos.CENTER_LEFT);
 
-        // 2. Tableau des passagers
+        // 2. Tableau des passagers (Num, Nom, Prénom, Adresse, Téléphone)
         configurerTableau();
         rafraichirTableau();
         VBox.setVgrow(tablePassagers, Priority.ALWAYS);
@@ -45,8 +45,8 @@ public class PassagersView extends VBox {
     }
 
     private void configurerTableau() {
-        TableColumn<Passager, String> colId = new TableColumn<>("ID");
-        colId.setCellValueFactory(new PropertyValueFactory<>("id"));
+        TableColumn<Passager, Integer> colNum = new TableColumn<>("Num");
+        colNum.setCellValueFactory(new PropertyValueFactory<>("num"));
 
         TableColumn<Passager, String> colNom = new TableColumn<>("Nom");
         colNom.setCellValueFactory(new PropertyValueFactory<>("nom"));
@@ -54,19 +54,20 @@ public class PassagersView extends VBox {
         TableColumn<Passager, String> colPrenom = new TableColumn<>("Prénom");
         colPrenom.setCellValueFactory(new PropertyValueFactory<>("prenom"));
 
+        TableColumn<Passager, String> colAdresse = new TableColumn<>("Adresse");
+        colAdresse.setCellValueFactory(new PropertyValueFactory<>("adresse"));
+
         TableColumn<Passager, String> colTel = new TableColumn<>("Téléphone");
         colTel.setCellValueFactory(new PropertyValueFactory<>("telephone"));
-
-        TableColumn<Passager, String> colPiece = new TableColumn<>("Pièce d'identité");
-        colPiece.setCellValueFactory(new PropertyValueFactory<>("numeroPieceIdentite"));
 
         TableColumn<Passager, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
             private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+
             {
                 btnSuppr.setOnAction(e -> {
                     Passager p = getTableView().getItems().get(getIndex());
-                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer ce passager ?")) {
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le passager " + p.getNom() + " " + p.getPrenom() + " ?")) {
                         passagerLogique.supprimerPassager(p);
                         rafraichirTableau();
                     }
@@ -80,35 +81,32 @@ public class PassagersView extends VBox {
             }
         });
 
-        tablePassagers.getColumns().addAll(colId, colNom, colPrenom, colTel, colPiece, colAction);
+        tablePassagers.getColumns().addAll(colNum, colNom, colPrenom, colAdresse, colTel, colAction);
         tablePassagers.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
     private HBox creerBarreAjout() {
-        TextField nomField = new TextField(); nomField.setPromptText("Nom"); nomField.setPrefWidth(140);
-        TextField prenomField = new TextField(); prenomField.setPromptText("Prénom"); prenomField.setPrefWidth(140);
-        TextField telField = new TextField(); telField.setPromptText("Téléphone"); telField.setPrefWidth(140);
-        TextField pieceField = new TextField(); pieceField.setPromptText("N° CNI / Passeport"); pieceField.setPrefWidth(160);
+        TextField nomField = new TextField(); nomField.setPromptText("Nom"); nomField.setPrefWidth(130);
+        TextField prenomField = new TextField(); prenomField.setPromptText("Prénom"); prenomField.setPrefWidth(130);
+        TextField adresseField = new TextField(); adresseField.setPromptText("Adresse"); adresseField.setPrefWidth(210);
+        TextField telField = new TextField(); telField.setPromptText("Téléphone"); telField.setPrefWidth(130);
 
         MFXButton btnAjouter = new MFXButton("+ Enregistrer Passager");
         btnAjouter.setStyle(Theme.BTN_PRIMAIRE);
         btnAjouter.setOnAction(e -> {
             if (!nomField.getText().trim().isEmpty() && !prenomField.getText().trim().isEmpty()) {
-                String nouvelId = "PAS-0" + (passagerLogique.getTousLesPassagers().size() + 1);
-                Passager p = new Passager(
-                        nouvelId,
+                passagerLogique.ajouterPassager(
                         nomField.getText().trim(),
                         prenomField.getText().trim(),
-                        telField.getText().trim(),
-                        pieceField.getText().trim()
+                        adresseField.getText().trim(),
+                        telField.getText().trim()
                 );
-                passagerLogique.ajouterPassager(p);
                 rafraichirTableau();
-                nomField.clear(); prenomField.clear(); telField.clear(); pieceField.clear();
+                nomField.clear(); prenomField.clear(); adresseField.clear(); telField.clear();
             }
         });
 
-        HBox box = new HBox(10, nomField, prenomField, telField, pieceField, btnAjouter);
+        HBox box = new HBox(10, nomField, prenomField, adresseField, telField, btnAjouter);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
     }

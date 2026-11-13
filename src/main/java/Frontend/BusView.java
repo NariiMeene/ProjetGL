@@ -18,7 +18,7 @@ public class BusView extends VBox {
 
     private final BusLogique busLogique = new BusLogique();
     private final TableView<Bus> tableBus = new TableView<>();
-    private final TextField champRecherche = Composants.champRecherche("Matricule, modèle ou état...");
+    private final TextField champRecherche = Composants.champRecherche("Matricule, marque, modèle ou état...");
 
     public BusView() {
         super(18);
@@ -36,7 +36,7 @@ public class BusView extends VBox {
         HBox enTete = new HBox(12, titre, espace, champRecherche);
         enTete.setAlignment(Pos.CENTER_LEFT);
 
-        // 2. Tableau des bus
+        // 2. Tableau des bus (Matricule, Marque, Modèle, Capacité, État)
         configurerTableau();
         rafraichirTableau();
         VBox.setVgrow(tableBus, Priority.ALWAYS);
@@ -46,17 +46,17 @@ public class BusView extends VBox {
     }
 
     private void configurerTableau() {
-        TableColumn<Bus, String> colId = new TableColumn<>("ID");
-        colId.setCellValueFactory(new PropertyValueFactory<>("id"));
-
         TableColumn<Bus, String> colMatricule = new TableColumn<>("Matricule");
         colMatricule.setCellValueFactory(new PropertyValueFactory<>("matricule"));
+
+        TableColumn<Bus, String> colMarque = new TableColumn<>("Marque");
+        colMarque.setCellValueFactory(new PropertyValueFactory<>("marque"));
 
         TableColumn<Bus, String> colModele = new TableColumn<>("Modèle");
         colModele.setCellValueFactory(new PropertyValueFactory<>("modele"));
 
-        TableColumn<Bus, Integer> colCapacite = new TableColumn<>("Capacité");
-        colCapacite.setCellValueFactory(new PropertyValueFactory<>("capacite"));
+        TableColumn<Bus, Integer> colNbPlaces = new TableColumn<>("Capacité");
+        colNbPlaces.setCellValueFactory(new PropertyValueFactory<>("nbplaces"));
 
         TableColumn<Bus, String> colEtat = new TableColumn<>("État");
         colEtat.setCellValueFactory(new PropertyValueFactory<>("etat"));
@@ -90,14 +90,15 @@ public class BusView extends VBox {
             }
         });
 
-        tableBus.getColumns().addAll(colId, colMatricule, colModele, colCapacite, colEtat, colActions);
+        tableBus.getColumns().addAll(colMatricule, colMarque, colModele, colNbPlaces, colEtat, colActions);
         tableBus.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
     private HBox creerBarreAjout() {
-        TextField matField = new TextField(); matField.setPromptText("Matricule (ex: 01234-126-06)"); matField.setPrefWidth(190);
-        TextField modField = new TextField(); modField.setPromptText("Modèle (ex: Mercedes)"); modField.setPrefWidth(180);
-        TextField capField = new TextField(); capField.setPromptText("Capacité"); capField.setPrefWidth(90);
+        TextField matField = new TextField(); matField.setPromptText("Matricule (ex: 01234-126-06)"); matField.setPrefWidth(180);
+        TextField marqField = new TextField(); marqField.setPromptText("Marque (ex: Mercedes)"); marqField.setPrefWidth(150);
+        TextField modField = new TextField(); modField.setPromptText("Modèle (ex: Travego)"); modField.setPrefWidth(150);
+        TextField capField = new TextField(); capField.setPromptText("Nb places"); capField.setPrefWidth(90);
 
         ComboBox<String> etatCombo = new ComboBox<>(FXCollections.observableArrayList("En service", "Maintenance"));
         etatCombo.setValue("En service");
@@ -106,26 +107,27 @@ public class BusView extends VBox {
         btnAjouter.setStyle(Theme.BTN_PRIMAIRE);
         btnAjouter.setOnAction(e -> {
             try {
-                if (!matField.getText().trim().isEmpty() && !modField.getText().trim().isEmpty()) {
-                    String id = "BUS-0" + (busLogique.getTousLesBus().size() + 1);
+                if (!matField.getText().trim().isEmpty()
+                        && !marqField.getText().trim().isEmpty()
+                        && !modField.getText().trim().isEmpty()) {
                     Bus b = new Bus(
-                            id,
                             matField.getText().trim(),
+                            marqField.getText().trim(),
                             modField.getText().trim(),
                             Integer.parseInt(capField.getText().trim()),
                             etatCombo.getValue()
                     );
                     if (busLogique.ajouterBus(b)) {
                         rafraichirTableau();
-                        matField.clear(); modField.clear(); capField.clear();
+                        matField.clear(); marqField.clear(); modField.clear(); capField.clear();
                     }
                 }
             } catch (NumberFormatException ignored) {
-                // Capacité invalide
+                // Nombre de places invalide
             }
         });
 
-        HBox box = new HBox(10, matField, modField, capField, etatCombo, btnAjouter);
+        HBox box = new HBox(10, matField, marqField, modField, capField, etatCombo, btnAjouter);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
     }
@@ -138,8 +140,8 @@ public class BusView extends VBox {
             tableBus.setItems(FXCollections.observableArrayList(tous));
         } else {
             var filtres = tous.stream()
-                    .filter(b -> (b.getId() != null && b.getId().toLowerCase().contains(requete))
-                            || (b.getMatricule() != null && b.getMatricule().toLowerCase().contains(requete))
+                    .filter(b -> (b.getMatricule() != null && b.getMatricule().toLowerCase().contains(requete))
+                            || (b.getMarque() != null && b.getMarque().toLowerCase().contains(requete))
                             || (b.getModele() != null && b.getModele().toLowerCase().contains(requete))
                             || (b.getEtat() != null && b.getEtat().toLowerCase().contains(requete)))
                     .collect(Collectors.toList());

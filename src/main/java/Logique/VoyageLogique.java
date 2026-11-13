@@ -1,53 +1,48 @@
 package Logique;
 
 import Modeles.Voyage;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class VoyageLogique {
 
-    // Données temporaires en mémoire (en attendant la base de données)
     private static List<Voyage> listeVoyages = new ArrayList<>();
+    private static int compteurCode = 1;
 
     static {
-        listeVoyages.add(new Voyage("VOY-01", "Béjaïa", "Alger", "15/11/2026", "08:00", 800.0, 45));
-        listeVoyages.add(new Voyage("VOY-02", "Béjaïa", "Oran", "15/11/2026", "21:00", 2200.0, 30));
-        listeVoyages.add(new Voyage("VOY-03", "Alger", "Constantine", "16/11/2026", "09:30", 1500.0, 12));
-        listeVoyages.add(new Voyage("VOY-04", "Béjaïa", "Sétif", "16/11/2026", "10:00", 500.0, 50));
+        listeVoyages.add(new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), 4, 800.0, 18, "01234-126-06"));
+        listeVoyages.add(new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), 8, 2200.0, 30, "04589-125-16"));
+        listeVoyages.add(new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), 5, 1500.0, 12, "08712-124-31"));
+        listeVoyages.add(new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), 3, 500.0, 25, "01234-126-06"));
     }
 
-    // Écran 5 : Voir tous les voyages (Agent + Gérant)
     public List<Voyage> getTousLesVoyages() {
         return listeVoyages;
     }
 
-    // Écran 5 : Filtrer par ville de départ et d'arrivée (Agent + Gérant)
-    public List<Voyage> rechercherVoyages(String depart, String arrivee) {
-        List<Voyage> resultats = new ArrayList<>();
-        String dep = depart.trim().toLowerCase();
-        String arr = arrivee.trim().toLowerCase();
-
-        for (Voyage v : listeVoyages) {
-            boolean matchDepart = dep.isEmpty() || v.getVilleDepart().toLowerCase().contains(dep);
-            boolean matchArrivee = arr.isEmpty() || v.getVilleArrivee().toLowerCase().contains(arr);
-
-            if (matchDepart && matchArrivee) {
-                resultats.add(v);
-            }
+    public List<Voyage> rechercherVoyages(String requete) {
+        if (requete == null || requete.trim().isEmpty()) {
+            return listeVoyages;
         }
-        return resultats;
+        String r = requete.trim().toLowerCase();
+
+        return listeVoyages.stream()
+                .filter(v -> String.valueOf(v.getCodevoyage()).contains(r)
+                        || (v.getDateDepart() != null && v.getDateDepart().toString().contains(r))
+                        || (v.getMatricule() != null && v.getMatricule().toLowerCase().contains(r)))
+                .collect(Collectors.toList());
     }
 
-    // Écran 6 : Ajouter un voyage (Gérant / ADMIN uniquement)
-    public boolean ajouterVoyage(Voyage nouveau) {
-        if (estGerant()) {
-            listeVoyages.add(nouveau);
-            return true;
+    public boolean ajouterVoyage(LocalDate dateDepart, int duree, double prix, String matricule) {
+        if (!estGerant() || dateDepart == null || duree <= 0 || prix < 0 || matricule == null || matricule.trim().isEmpty()) {
+            return false;
         }
-        return false;
+        listeVoyages.add(new Voyage(compteurCode++, dateDepart, duree, prix, 0, matricule.trim()));
+        return true;
     }
 
-    // Écran 6 : Supprimer un voyage (Gérant / ADMIN uniquement)
     public boolean supprimerVoyage(Voyage voyage) {
         if (estGerant()) {
             return listeVoyages.remove(voyage);
@@ -56,7 +51,10 @@ public class VoyageLogique {
     }
 
     private boolean estGerant() {
-        return AuthentificationLogique.utilisateurConnecte != null
-                && "ADMIN".equals(AuthentificationLogique.utilisateurConnecte.getRole());
+        if (AuthentificationLogique.utilisateurConnecte == null) {
+            return false;
+        }
+        String role = AuthentificationLogique.utilisateurConnecte.getRole();
+        return "ADMIN".equalsIgnoreCase(role) || "gerant".equalsIgnoreCase(role);
     }
 }

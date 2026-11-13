@@ -9,9 +9,9 @@ public class BusLogique {
     private static List<Bus> listeBus = new ArrayList<>();
 
     static {
-        listeBus.add(new Bus("BUS-01", "01245-116-06", "Mercedes Tourismo", 50, "En service"));
-        listeBus.add(new Bus("BUS-02", "04589-118-06", "Yutong ZK6122", 45, "En service"));
-        listeBus.add(new Bus("BUS-03", "09812-115-16", "Higer KLQ6129", 35, "Maintenance"));
+        listeBus.add(new Bus("01234-126-06", "Mercedes-Benz", "Travego", 50, "En service"));
+        listeBus.add(new Bus("04589-125-16", "Hyundai", "Universe", 45, "En service"));
+        listeBus.add(new Bus("08712-124-31", "Yutong", "ZK6122H9", 53, "Maintenance"));
     }
 
     public List<Bus> getTousLesBus() {
@@ -19,28 +19,27 @@ public class BusLogique {
     }
 
     public boolean ajouterBus(Bus nouveau) {
-        if (estGerant()) {
-            listeBus.add(nouveau);
-            return true;
+        if (nouveau.getMatricule().isEmpty() || nouveau.getNbplaces() <= 0) {
+            return false;
         }
-        return false;
-    }
-
-    public boolean supprimerBus(Bus bus) {
-        if (estGerant()) {
-            return listeBus.remove(bus);
+        for (Bus b : listeBus) {
+            if (b.getMatricule().equalsIgnoreCase(nouveau.getMatricule())) {
+                return false;
+            }
         }
-        return false;
+        listeBus.add(nouveau);
+        return true;
     }
 
     public void basculerEtat(Bus bus) {
-        if (estGerant() && bus != null) {
-            bus.setEtat("En service".equals(bus.getEtat()) ? "Maintenance" : "En service");
+        if ("En service".equals(bus.getEtat())) {
+            bus.setEtat("Maintenance");
+        } else {
+            bus.setEtat("En service");
         }
     }
 
-    private boolean estGerant() {
-        return AuthentificationLogique.utilisateurConnecte != null
-                && "ADMIN".equals(AuthentificationLogique.utilisateurConnecte.getRole());
+    public void supprimerBus(Bus bus) {
+        listeBus.remove(bus);
     }
 }

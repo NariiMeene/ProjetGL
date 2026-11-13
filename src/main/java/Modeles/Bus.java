@@ -1,32 +1,37 @@
 package Modeles;
 
 public class Bus {
-    private String id;
     private String matricule;
+    private String marque;
     private String modele;
-    private int capacite;
-    private String etat; // ex: "En service", "Maintenance"
+    private int nbplaces;
+    private String etat;
 
-    public Bus(String id, String matricule, String modele, int capacite, String etat) {
-        this.id = id;
+    public Bus(String matricule, String marque, String modele, int nbplaces, String etat) {
         this.matricule = matricule;
+        this.marque = marque;
         this.modele = modele;
-        this.capacite = capacite;
+        this.nbplaces = nbplaces;
         this.etat = etat;
     }
 
-    public String getId() { return id; }
     public String getMatricule() { return matricule; }
-    public String getModele() { return modele; }
-    public int getCapacite() { return capacite; }
-    public String getEtat() { return etat; }
+    public void setMatricule(String matricule) { this.matricule = matricule; }
 
-    public void setEtat(String etat) {
-        this.etat = etat;
-    }
+    public String getMarque() { return marque; }
+    public void setMarque(String marque) { this.marque = marque; }
+
+    public String getModele() { return modele; }
+    public void setModele(String modele) { this.modele = modele; }
+
+    public int getNbplaces() { return nbplaces; }
+    public void setNbplaces(int nbplaces) { this.nbplaces = nbplaces; }
+
+    public String getEtat() { return etat; }
+    public void setEtat(String etat) { this.etat = etat; }
 
     @Override
     public String toString() {
-        return matricule + " - " + modele + " (" + capacite + " places)";
+        return matricule + " - " + marque + " " + modele + " (" + nbplaces + " places)";
     }
 }

@@ -12,36 +12,39 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
+import java.time.LocalDate;
+import Modeles.Bus;
+import java.util.stream.Collectors;
+import Logique.BusLogique;
+
 
 
 
 public class VoyageView extends VBox {
 
     private final VoyageLogique voyageLogique = new VoyageLogique();
+    private final BusLogique busLogique = new BusLogique();
     private final TableView<Voyage> tableVoyages = new TableView<>();
-    private final TextField champDepart = Composants.champRecherche("Départ...");
-    private final TextField champArrivee = Composants.champRecherche("Arrivée...");
+    private final TextField champRecherche = Composants.champRecherche("Code, date ou matricule bus...");
 
     public VoyageView() {
         super(18);
         setPadding(new Insets(24));
 
         boolean estGerant = AuthentificationLogique.utilisateurConnecte != null
-                && "ADMIN".equals(AuthentificationLogique.utilisateurConnecte.getRole());
+                && ("ADMIN".equalsIgnoreCase(AuthentificationLogique.utilisateurConnecte.getRole())
+                || "gerant".equalsIgnoreCase(AuthentificationLogique.utilisateurConnecte.getRole()));
 
         // 1. En-tête : Titre à gauche + Recherche rapide instantanée à droite
         Label titre = new Label(estGerant ? "Gestion des Voyages" : "Consultation des Voyages");
         titre.setStyle(Theme.TITRE_PAGE);
 
-        champDepart.setPrefWidth(190);
-        champArrivee.setPrefWidth(190);
-        champDepart.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
-        champArrivee.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
+        champRecherche.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
 
         Region espace = new Region();
         HBox.setHgrow(espace, Priority.ALWAYS);
 
-        HBox enTete = new HBox(12, titre, espace, champDepart, champArrivee);
+        HBox enTete = new HBox(12, titre, espace, champRecherche);
         enTete.setAlignment(Pos.CENTER_LEFT);
 
         // 2. Tableau des voyages
@@ -58,28 +61,25 @@ public class VoyageView extends VBox {
     }
 
     private void configurerTableau(boolean estGerant) {
-        TableColumn<Voyage, String> colId = new TableColumn<>("ID");
-        colId.setCellValueFactory(new PropertyValueFactory<>("id"));
+        TableColumn<Voyage, Integer> colCode = new TableColumn<>("Code");
+        colCode.setCellValueFactory(new PropertyValueFactory<>("codevoyage"));
 
-        TableColumn<Voyage, String> colDepart = new TableColumn<>("Départ");
-        colDepart.setCellValueFactory(new PropertyValueFactory<>("villeDepart"));
+        TableColumn<Voyage, LocalDate> colDate = new TableColumn<>("Date de départ");
+        colDate.setCellValueFactory(new PropertyValueFactory<>("dateDepart"));
 
-        TableColumn<Voyage, String> colArrivee = new TableColumn<>("Arrivée");
-        colArrivee.setCellValueFactory(new PropertyValueFactory<>("villeArrivee"));
-
-        TableColumn<Voyage, String> colDate = new TableColumn<>("Date");
-        colDate.setCellValueFactory(new PropertyValueFactory<>("date"));
-
-        TableColumn<Voyage, String> colHeure = new TableColumn<>("Heure");
-        colHeure.setCellValueFactory(new PropertyValueFactory<>("heure"));
+        TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (h)");
+        colDuree.setCellValueFactory(new PropertyValueFactory<>("duree"));
 
         TableColumn<Voyage, Double> colPrix = new TableColumn<>("Prix (DA)");
         colPrix.setCellValueFactory(new PropertyValueFactory<>("prix"));
 
-        TableColumn<Voyage, Integer> colPlaces = new TableColumn<>("Places dispo");
-        colPlaces.setCellValueFactory(new PropertyValueFactory<>("placesDisponibles"));
+        TableColumn<Voyage, Integer> colInscrits = new TableColumn<>("Passagers inscrits");
+        colInscrits.setCellValueFactory(new PropertyValueFactory<>("nbpersonneInscrite"));
 
-        tableVoyages.getColumns().addAll(colId, colDepart, colArrivee, colDate, colHeure, colPrix, colPlaces);
+        TableColumn<Voyage, String> colMatricule = new TableColumn<>("Bus (Matricule)");
+        colMatricule.setCellValueFactory(new PropertyValueFactory<>("matricule"));
+
+        tableVoyages.getColumns().addAll(colCode, colDate, colDuree, colPrix, colInscrits, colMatricule);
         tableVoyages.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
 
         // Colonne Supprimer réservée au Gérant (ADMIN)
@@ -87,10 +87,11 @@ public class VoyageView extends VBox {
             TableColumn<Voyage, Void> colAction = new TableColumn<>("Action");
             colAction.setCellFactory(param -> new TableCell<>() {
                 private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+
                 {
                     btnSuppr.setOnAction(e -> {
                         Voyage v = getTableView().getItems().get(getIndex());
-                        if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage " + v.getVilleDepart() + " → " + v.getVilleArrivee() + " ?")) {
+                        if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage #" + v.getCodevoyage() + " ?")) {
                             voyageLogique.supprimerVoyage(v);
                             rafraichirTableau();
                         }
@@ -108,47 +109,57 @@ public class VoyageView extends VBox {
     }
 
     private HBox creerBarreAjout() {
-        TextField idField = new TextField(); idField.setPromptText("ID (ex: VOY-05)"); idField.setPrefWidth(110);
-        TextField depField = new TextField(); depField.setPromptText("Départ"); depField.setPrefWidth(130);
-        TextField arrField = new TextField(); arrField.setPromptText("Arrivée"); arrField.setPrefWidth(130);
-        TextField dateField = new TextField(); dateField.setPromptText("Date (JJ/MM/AAAA)"); dateField.setPrefWidth(140);
-        TextField heureField = new TextField(); heureField.setPromptText("Heure (08:00)"); heureField.setPrefWidth(100);
-        TextField prixField = new TextField(); prixField.setPromptText("Prix"); prixField.setPrefWidth(90);
-        TextField placesField = new TextField(); placesField.setPromptText("Places"); placesField.setPrefWidth(80);
+        DatePicker datePicker = new DatePicker(LocalDate.now().plusDays(1));
+        datePicker.setPromptText("Date de départ");
+        datePicker.setPrefWidth(150);
+
+        TextField dureeField = new TextField();
+        dureeField.setPromptText("Durée (h)");
+        dureeField.setPrefWidth(100);
+
+        TextField prixField = new TextField();
+        prixField.setPromptText("Prix (DA)");
+        prixField.setPrefWidth(110);
+
+        ComboBox<Bus> busCombo = new ComboBox<>(FXCollections.observableArrayList(
+                busLogique.getTousLesBus().stream()
+                        .filter(b -> "En service".equalsIgnoreCase(b.getEtat()))
+                        .collect(Collectors.toList())
+        ));
+        busCombo.setPromptText("Choisir un bus en service");
+        busCombo.setPrefWidth(240);
 
         MFXButton btnAjouter = new MFXButton("+ Ajouter");
         btnAjouter.setStyle(Theme.BTN_PRIMAIRE);
         btnAjouter.setOnAction(e -> {
             try {
-                Voyage v = new Voyage(
-                    idField.getText().trim(),
-                    depField.getText().trim(),
-                    arrField.getText().trim(),
-                    dateField.getText().trim(),
-                    heureField.getText().trim(),
-                    Double.parseDouble(prixField.getText().trim()),
-                    Integer.parseInt(placesField.getText().trim())
-                );
-                if (voyageLogique.ajouterVoyage(v)) {
-                    rafraichirTableau();
-                    idField.clear(); depField.clear(); arrField.clear();
-                    dateField.clear(); heureField.clear(); prixField.clear(); placesField.clear();
+                LocalDate date = datePicker.getValue();
+                int duree = Integer.parseInt(dureeField.getText().trim());
+                double prix = Double.parseDouble(prixField.getText().trim());
+                Bus busSelectionne = busCombo.getValue();
+
+                if (date != null && duree > 0 && prix >= 0 && busSelectionne != null) {
+                    if (voyageLogique.ajouterVoyage(date, duree, prix, busSelectionne.getMatricule())) {
+                        rafraichirTableau();
+                        dureeField.clear();
+                        prixField.clear();
+                        busCombo.getSelectionModel().clearSelection();
+                    }
                 }
             } catch (NumberFormatException ignored) {
-                // Prix ou places invalides
+                // Durée ou prix invalide
             }
         });
 
-        HBox box = new HBox(8, idField, depField, arrField, dateField, heureField, prixField, placesField, btnAjouter);
+        HBox box = new HBox(10, datePicker, dureeField, prixField, busCombo, btnAjouter);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
     }
 
     private void rafraichirTableau() {
-        String depart = champDepart.getText() == null ? "" : champDepart.getText();
-        String arrivee = champArrivee.getText() == null ? "" : champArrivee.getText();
+        String requete = champRecherche.getText() == null ? "" : champRecherche.getText();
         tableVoyages.setItems(FXCollections.observableArrayList(
-                voyageLogique.rechercherVoyages(depart, arrivee)
+                voyageLogique.rechercherVoyages(requete)
         ));
     }
 }

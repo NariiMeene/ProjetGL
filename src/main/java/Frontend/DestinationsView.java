@@ -17,7 +17,7 @@ public class DestinationsView extends VBox {
 
     private final DestinationLogique destinationLogique = new DestinationLogique();
     private final TableView<Destination> tableDestinations = new TableView<>();
-    private final TextField champRecherche = Composants.champRecherche("Ville, wilaya ou gare...");
+    private final TextField champRecherche = Composants.champRecherche("Code ou nom de ville...");
 
     public DestinationsView() {
         super(18);
@@ -35,7 +35,7 @@ public class DestinationsView extends VBox {
         HBox enTete = new HBox(12, titre, espace, champRecherche);
         enTete.setAlignment(Pos.CENTER_LEFT);
 
-        // 2. Tableau des destinations
+        // 2. Tableau des destinations (Code, Nom de la ville)
         configurerTableau();
         rafraichirTableau();
         VBox.setVgrow(tableDestinations, Priority.ALWAYS);
@@ -45,25 +45,20 @@ public class DestinationsView extends VBox {
     }
 
     private void configurerTableau() {
-        TableColumn<Destination, String> colId = new TableColumn<>("ID");
-        colId.setCellValueFactory(new PropertyValueFactory<>("id"));
+        TableColumn<Destination, Integer> colCode = new TableColumn<>("Code");
+        colCode.setCellValueFactory(new PropertyValueFactory<>("code"));
 
-        TableColumn<Destination, String> colVille = new TableColumn<>("Ville");
-        colVille.setCellValueFactory(new PropertyValueFactory<>("ville"));
-
-        TableColumn<Destination, String> colWilaya = new TableColumn<>("Wilaya");
-        colWilaya.setCellValueFactory(new PropertyValueFactory<>("wilaya"));
-
-        TableColumn<Destination, String> colGare = new TableColumn<>("Gare Routière");
-        colGare.setCellValueFactory(new PropertyValueFactory<>("gareRoutiere"));
+        TableColumn<Destination, String> colNomVille = new TableColumn<>("Nom de la ville");
+        colNomVille.setCellValueFactory(new PropertyValueFactory<>("nomVille"));
 
         TableColumn<Destination, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
             private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+
             {
                 btnSuppr.setOnAction(e -> {
                     Destination d = getTableView().getItems().get(getIndex());
-                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer cette destination ?")) {
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer la destination " + d.getNomVille() + " ?")) {
                         destinationLogique.supprimerDestination(d);
                         rafraichirTableau();
                     }
@@ -77,34 +72,25 @@ public class DestinationsView extends VBox {
             }
         });
 
-        tableDestinations.getColumns().addAll(colId, colVille, colWilaya, colGare, colAction);
+        tableDestinations.getColumns().addAll(colCode, colNomVille, colAction);
         tableDestinations.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
     }
 
     private HBox creerBarreAjout() {
-        TextField villeField = new TextField(); villeField.setPromptText("Ville (ex: Annaba)"); villeField.setPrefWidth(160);
-        TextField wilayaField = new TextField(); wilayaField.setPromptText("Wilaya (ex: 23 - Annaba)"); wilayaField.setPrefWidth(170);
-        TextField gareField = new TextField(); gareField.setPromptText("Gare routière"); gareField.setPrefWidth(230);
+        TextField villeField = new TextField();
+        villeField.setPromptText("Nom de la ville (ex: Annaba)");
+        villeField.setPrefWidth(260);
 
         MFXButton btnAjouter = new MFXButton("+ Ajouter Destination");
         btnAjouter.setStyle(Theme.BTN_PRIMAIRE);
         btnAjouter.setOnAction(e -> {
-            if (!villeField.getText().trim().isEmpty() && !wilayaField.getText().trim().isEmpty()) {
-                String id = "DST-0" + (destinationLogique.getToutesLesDestinations().size() + 1);
-                Destination d = new Destination(
-                        id,
-                        villeField.getText().trim(),
-                        wilayaField.getText().trim(),
-                        gareField.getText().trim()
-                );
-                if (destinationLogique.ajouterDestination(d)) {
-                    rafraichirTableau();
-                    villeField.clear(); wilayaField.clear(); gareField.clear();
-                }
+            if (destinationLogique.ajouterDestination(villeField.getText())) {
+                rafraichirTableau();
+                villeField.clear();
             }
         });
 
-        HBox box = new HBox(10, villeField, wilayaField, gareField, btnAjouter);
+        HBox box = new HBox(10, villeField, btnAjouter);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
     }
@@ -117,10 +103,8 @@ public class DestinationsView extends VBox {
             tableDestinations.setItems(FXCollections.observableArrayList(toutes));
         } else {
             var filtrees = toutes.stream()
-                    .filter(d -> (d.getId() != null && d.getId().toLowerCase().contains(requete))
-                            || (d.getVille() != null && d.getVille().toLowerCase().contains(requete))
-                            || (d.getWilaya() != null && d.getWilaya().toLowerCase().contains(requete))
-                            || (d.getGareRoutiere() != null && d.getGareRoutiere().toLowerCase().contains(requete)))
+                    .filter(d -> String.valueOf(d.getCode()).contains(requete)
+                            || (d.getNomVille() != null && d.getNomVille().toLowerCase().contains(requete)))
                     .collect(Collectors.toList());
             tableDestinations.setItems(FXCollections.observableArrayList(filtrees));
         }

@@ -1,33 +1,44 @@
 package Modeles;
 
-public class Voyage {
-    private String id;
-    private String villeDepart;
-    private String villeArrivee;
-    private String date;
-    private String heure;
-    private double prix;
-    private int placesDisponibles;
+import java.time.LocalDate;
 
-    public Voyage(String id, String villeDepart, String villeArrivee, String date, String heure, double prix, int placesDisponibles) {
-        this.id = id;
-        this.villeDepart = villeDepart;
-        this.villeArrivee = villeArrivee;
-        this.date = date;
-        this.heure = heure;
+public class Voyage {
+    private int codevoyage;
+    private LocalDate dateDepart;
+    private int duree;
+    private double prix;
+    private int nbpersonneInscrite;
+    private String matricule;
+
+    public Voyage(int codevoyage, LocalDate dateDepart, int duree, double prix, int nbpersonneInscrite, String matricule) {
+        this.codevoyage = codevoyage;
+        this.dateDepart = dateDepart;
+        this.duree = duree;
         this.prix = prix;
-        this.placesDisponibles = placesDisponibles;
+        this.nbpersonneInscrite = nbpersonneInscrite;
+        this.matricule = matricule;
     }
 
-    public String getId() { return id; }
-    public String getVilleDepart() { return villeDepart; }
-    public String getVilleArrivee() { return villeArrivee; }
-    public String getDate() { return date; }
-    public String getHeure() { return heure; }
-    public double getPrix() { return prix; }
-    public int getPlacesDisponibles() { return placesDisponibles; }
+    public int getCodevoyage() { return codevoyage; }
+    public void setCodevoyage(int codevoyage) { this.codevoyage = codevoyage; }
 
-    public void setPlacesDisponibles(int placesDisponibles) {
-        this.placesDisponibles = placesDisponibles;
+    public LocalDate getDateDepart() { return dateDepart; }
+    public void setDateDepart(LocalDate dateDepart) { this.dateDepart = dateDepart; }
+
+    public int getDuree() { return duree; }
+    public void setDuree(int duree) { this.duree = duree; }
+
+    public double getPrix() { return prix; }
+    public void setPrix(double prix) { this.prix = prix; }
+
+    public int getNbpersonneInscrite() { return nbpersonneInscrite; }
+    public void setNbpersonneInscrite(int nbpersonneInscrite) { this.nbpersonneInscrite = nbpersonneInscrite; }
+
+    public String getMatricule() { return matricule; }
+    public void setMatricule(String matricule) { this.matricule = matricule; }
+
+    @Override
+    public String toString() {
+        return "Voyage #" + codevoyage + " (" + dateDepart + " - " + prix + " DA - Bus " + matricule + ")";
     }
 }

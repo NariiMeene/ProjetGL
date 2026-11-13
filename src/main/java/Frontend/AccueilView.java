@@ -1,5 +1,7 @@
 package Frontend;
 
+import java.time.LocalDate;
+
 import Logique.*;
 import Modeles.*;
 import javafx.collections.FXCollections;
@@ -46,9 +48,9 @@ public class AccueilView extends VBox {
         var reservations = reservationLogique.getToutesLesReservations();
         var busList = busLogique.getTousLesBus();
 
-        int totalPlacesDispo = voyages.stream().mapToInt(Voyage::getPlacesDisponibles).sum();
-        int totalBilletsVendus = reservations.stream().mapToInt(Reservation::getNombrePlaces).sum();
-        double chiffreAffaires = reservations.stream().mapToDouble(Reservation::getMontantTotal).sum();
+        int totalPlacesDispo = voyages.stream().mapToInt(Voyage::getNbpersonneInscrite).sum();
+       int totalBilletsVendus = reservations.size();
+       double chiffreAffaires = reservations.stream().mapToDouble(Reservation::getPrixVoyage).sum();
         long busEnService = busList.stream().filter(b -> "En service".equals(b.getEtat())).count();
 
         // 3. Grille des cartes statistiques
@@ -106,28 +108,25 @@ public class AccueilView extends VBox {
     private TableView<Voyage> creerTableauApercu(java.util.List<Voyage> voyages) {
         TableView<Voyage> table = new TableView<>();
 
-        TableColumn<Voyage, String> colId = new TableColumn<>("ID");
-        colId.setCellValueFactory(new PropertyValueFactory<>("id"));
+       TableColumn<Voyage, Integer> colCode = new TableColumn<>("Code");
+colCode.setCellValueFactory(new PropertyValueFactory<>("codevoyage"));
 
-        TableColumn<Voyage, String> colDep = new TableColumn<>("Départ");
-        colDep.setCellValueFactory(new PropertyValueFactory<>("villeDepart"));
+TableColumn<Voyage, LocalDate> colDate = new TableColumn<>("Date de départ");
+colDate.setCellValueFactory(new PropertyValueFactory<>("dateDepart"));
 
-        TableColumn<Voyage, String> colArr = new TableColumn<>("Arrivée");
-        colArr.setCellValueFactory(new PropertyValueFactory<>("villeArrivee"));
+TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (h)");
+colDuree.setCellValueFactory(new PropertyValueFactory<>("duree"));
 
-        TableColumn<Voyage, String> colDate = new TableColumn<>("Date");
-        colDate.setCellValueFactory(new PropertyValueFactory<>("date"));
+TableColumn<Voyage, Double> colPrix = new TableColumn<>("Prix (DA)");
+colPrix.setCellValueFactory(new PropertyValueFactory<>("prix"));
 
-        TableColumn<Voyage, String> colHeure = new TableColumn<>("Heure");
-        colHeure.setCellValueFactory(new PropertyValueFactory<>("heure"));
+TableColumn<Voyage, Integer> colInscrits = new TableColumn<>("Inscrits");
+colInscrits.setCellValueFactory(new PropertyValueFactory<>("nbpersonneInscrite"));
 
-        TableColumn<Voyage, Double> colPrix = new TableColumn<>("Prix (DA)");
-        colPrix.setCellValueFactory(new PropertyValueFactory<>("prix"));
+TableColumn<Voyage, String> colMatricule = new TableColumn<>("Bus (Matricule)");
+colMatricule.setCellValueFactory(new PropertyValueFactory<>("matricule"));
 
-        TableColumn<Voyage, Integer> colPlaces = new TableColumn<>("Places dispo");
-        colPlaces.setCellValueFactory(new PropertyValueFactory<>("placesDisponibles"));
-
-        table.getColumns().addAll(colId, colDep, colArr, colDate, colHeure, colPrix, colPlaces);
+table.getColumns().addAll(colCode, colDate, colDuree, colPrix, colInscrits, colMatricule);
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         table.setItems(FXCollections.observableArrayList(voyages));
 
