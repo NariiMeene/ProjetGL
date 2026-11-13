@@ -189,6 +189,28 @@ public static final String BTN_DECONNEXION =
             "-fx-background-radius: 8;" +
             "-fx-padding: 5 12 5 12;" +
             "-fx-cursor: hand;";
+
+    
+    // Barre de recherche rapide au-dessus des tableaux
+    public static final String CHAMP_RECHERCHE =
+            "-fx-background-color: rgba(255, 255, 255, 0.06);" +
+            "-fx-text-fill: white;" +
+            "-fx-prompt-text-fill: #94a3b8;" +
+            "-fx-background-radius: 10;" +
+            "-fx-border-color: rgba(255, 255, 255, 0.14);" +
+            "-fx-border-radius: 10;" +
+            "-fx-padding: 7 14 7 14;" +
+            "-fx-font-size: 13px;";
+
+    public static final String CHAMP_RECHERCHE_FOCUS =
+            "-fx-background-color: rgba(255, 255, 255, 0.09);" +
+            "-fx-text-fill: white;" +
+            "-fx-prompt-text-fill: #94a3b8;" +
+            "-fx-background-radius: 10;" +
+            "-fx-border-color: #3b82f6;" +
+            "-fx-border-radius: 10;" +
+            "-fx-padding: 7 14 7 14;" +
+            "-fx-font-size: 13px;";
 }
 
 

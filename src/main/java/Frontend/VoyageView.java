@@ -12,11 +12,14 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
+import javafx.scene.layout.Region;
 
 public class VoyageView extends VBox {
 
     private final VoyageLogique voyageLogique = new VoyageLogique();
     private final TableView<Voyage> tableVoyages = new TableView<>();
+    private final TextField champDepart = Composants.champRecherche("Départ...");
+    private final TextField champArrivee = Composants.champRecherche("Arrivée...");
 
     public VoyageView() {
         super(18);
@@ -25,34 +28,29 @@ public class VoyageView extends VBox {
         boolean estGerant = AuthentificationLogique.utilisateurConnecte != null
                 && "ADMIN".equals(AuthentificationLogique.utilisateurConnecte.getRole());
 
-        // 1. En-tête
+        // 1. En-tête : Titre à gauche + Recherche rapide instantanée à droite
         Label titre = new Label(estGerant ? "Gestion des Voyages" : "Consultation des Voyages");
         titre.setStyle(Theme.TITRE_PAGE);
 
-        // 2. Barre de recherche (accessible Agent + Gérant)
-        TextField champDepart = new TextField();
-        champDepart.setPromptText("Ville de départ...");
-        champDepart.setStyle(Theme.underline_field);
+        champDepart.setPrefWidth(190);
+        champArrivee.setPrefWidth(190);
+        champDepart.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
+        champArrivee.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
 
-        TextField champArrivee = new TextField();
-        champArrivee.setPromptText("Ville d'arrivée...");
-        champArrivee.setStyle(Theme.underline_field);
+        Region espace = new Region();
+        HBox.setHgrow(espace, Priority.ALWAYS);
 
-        MFXButton btnRechercher = new MFXButton("Rechercher");
-        btnRechercher.setStyle(Theme.BTN_PRIMAIRE);
-        btnRechercher.setOnAction(e -> rafraichirTableau(champDepart.getText(), champArrivee.getText()));
+        HBox enTete = new HBox(12, titre, espace, champDepart, champArrivee);
+        enTete.setAlignment(Pos.CENTER_LEFT);
 
-        HBox barreRecherche = new HBox(15, champDepart, champArrivee, btnRechercher);
-        barreRecherche.setAlignment(Pos.CENTER_LEFT);
-
-        // 3. Tableau des voyages
+        // 2. Tableau des voyages
         configurerTableau(estGerant);
-        rafraichirTableau("", "");
+        rafraichirTableau();
         VBox.setVgrow(tableVoyages, Priority.ALWAYS);
 
-        getChildren().addAll(titre, barreRecherche, tableVoyages);
+        getChildren().addAll(enTete, tableVoyages);
 
-        // 4. Formulaire d'ajout rapide (visible uniquement pour le Gérant / ADMIN)
+        // 3. Formulaire d'ajout rapide (visible uniquement pour le Gérant / ADMIN)
         if (estGerant) {
             getChildren().add(creerBarreAjout());
         }
@@ -88,15 +86,15 @@ public class VoyageView extends VBox {
             TableColumn<Voyage, Void> colAction = new TableColumn<>("Action");
             colAction.setCellFactory(param -> new TableCell<>() {
                 private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
-            {
-                btnSuppr.setOnAction(e -> {
-                    Voyage v = getTableView().getItems().get(getIndex());
-                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage " + v.getVilleDepart() + " → " + v.getVilleArrivee() + " ?")) {
-                        voyageLogique.supprimerVoyage(v);
-                        rafraichirTableau("","");
-                    }
-                });
-            }
+                {
+                    btnSuppr.setOnAction(e -> {
+                        Voyage v = getTableView().getItems().get(getIndex());
+                        if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage " + v.getVilleDepart() + " → " + v.getVilleArrivee() + " ?")) {
+                            voyageLogique.supprimerVoyage(v);
+                            rafraichirTableau();
+                        }
+                    });
+                }
 
                 @Override
                 protected void updateItem(Void item, boolean empty) {
@@ -131,7 +129,7 @@ public class VoyageView extends VBox {
                     Integer.parseInt(placesField.getText().trim())
                 );
                 if (voyageLogique.ajouterVoyage(v)) {
-                    rafraichirTableau("", "");
+                    rafraichirTableau();
                     idField.clear(); depField.clear(); arrField.clear();
                     dateField.clear(); heureField.clear(); prixField.clear(); placesField.clear();
                 }
@@ -145,7 +143,9 @@ public class VoyageView extends VBox {
         return box;
     }
 
-    private void rafraichirTableau(String depart, String arrivee) {
+    private void rafraichirTableau() {
+        String depart = champDepart.getText() == null ? "" : champDepart.getText();
+        String arrivee = champArrivee.getText() == null ? "" : champArrivee.getText();
         tableVoyages.setItems(FXCollections.observableArrayList(
                 voyageLogique.rechercherVoyages(depart, arrivee)
         ));

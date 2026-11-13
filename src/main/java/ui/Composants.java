@@ -52,5 +52,17 @@ public class Composants {
                 .filter(reponse -> reponse == javafx.scene.control.ButtonType.OK)
                 .isPresent();
     }
+
+    //Filtrage rapide pour les champs de recherche 
+    public static javafx.scene.control.TextField champRecherche(String placeholder) {
+        javafx.scene.control.TextField champ = new javafx.scene.control.TextField();
+        champ.setPromptText("🔍  " + placeholder);
+        champ.setPrefWidth(280);
+        champ.setStyle(Theme.CHAMP_RECHERCHE);
+        champ.focusedProperty().addListener((obs, ancien, estFocus) -> {
+            champ.setStyle(estFocus ? Theme.CHAMP_RECHERCHE_FOCUS : Theme.CHAMP_RECHERCHE);
+        });
+        return champ;
+    }
 }
 

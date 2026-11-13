@@ -11,40 +11,37 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
+import javafx.scene.layout.Region;
 
 public class PassagersView extends VBox {
 
     private final PassagerLogique passagerLogique = new PassagerLogique();
     private final TableView<Passager> tablePassagers = new TableView<>();
+    private final TextField champRecherche = Composants.champRecherche("Nom, téléphone ou CNI...");
 
     public PassagersView() {
         super(18);
         setPadding(new Insets(24));
 
-        // 1. Titre
+        // 1. En-tête : Titre à gauche + Recherche rapide instantanée à droite
         Label titre = new Label("Gestion des Passagers");
         titre.setStyle(Theme.TITRE_PAGE);
 
-        // 2. Barre de recherche rapide
-        TextField champRecherche = new TextField();
-        champRecherche.setPromptText("Rechercher par nom, téléphone ou CNI...");
-        champRecherche.setPrefWidth(320);
-        champRecherche.setStyle(Theme.underline_field);
+        Region espace = new Region();
+        HBox.setHgrow(espace, Priority.ALWAYS);
 
-        MFXButton btnRechercher = new MFXButton("Rechercher");
-        btnRechercher.setStyle(Theme.BTN_PRIMAIRE);
-        btnRechercher.setOnAction(e -> rafraichirTableau(champRecherche.getText()));
+        champRecherche.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
 
-        HBox barreRecherche = new HBox(15, champRecherche, btnRechercher);
-        barreRecherche.setAlignment(Pos.CENTER_LEFT);
+        HBox enTete = new HBox(12, titre, espace, champRecherche);
+        enTete.setAlignment(Pos.CENTER_LEFT);
 
-        // 3. Tableau des passagers
+        // 2. Tableau des passagers
         configurerTableau();
-        rafraichirTableau("");
+        rafraichirTableau();
         VBox.setVgrow(tablePassagers, Priority.ALWAYS);
 
-        // 4. Formulaire d'enregistrement d'un nouveau passager (Agent + Gérant)
-        getChildren().addAll(titre, barreRecherche, tablePassagers, creerBarreAjout());
+        // 3. Formulaire d'enregistrement d'un nouveau passager
+        getChildren().addAll(enTete, tablePassagers, creerBarreAjout());
     }
 
     private void configurerTableau() {
@@ -65,13 +62,13 @@ public class PassagersView extends VBox {
 
         TableColumn<Passager, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
-           private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+            private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
             {
                 btnSuppr.setOnAction(e -> {
                     Passager p = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer ce passager ?")) {
                         passagerLogique.supprimerPassager(p);
-                        rafraichirTableau("");
+                        rafraichirTableau();
                     }
                 });
             }
@@ -106,7 +103,7 @@ public class PassagersView extends VBox {
                         pieceField.getText().trim()
                 );
                 passagerLogique.ajouterPassager(p);
-                rafraichirTableau("");
+                rafraichirTableau();
                 nomField.clear(); prenomField.clear(); telField.clear(); pieceField.clear();
             }
         });
@@ -116,7 +113,8 @@ public class PassagersView extends VBox {
         return box;
     }
 
-    private void rafraichirTableau(String requete) {
+    private void rafraichirTableau() {
+        String requete = champRecherche.getText() == null ? "" : champRecherche.getText();
         tablePassagers.setItems(FXCollections.observableArrayList(
                 passagerLogique.rechercherPassagers(requete)
         ));

@@ -16,6 +16,8 @@ import javafx.scene.layout.*;
 import javafx.util.StringConverter;
 import ui.Composants;
 import ui.Theme;
+import java.util.stream.Collectors;
+import javafx.scene.layout.Region;
 
 public class ReservationsView extends VBox {
 
@@ -26,16 +28,25 @@ public class ReservationsView extends VBox {
     private final TableView<Reservation> tableReservations = new TableView<>();
     private final ComboBox<Voyage> comboVoyages = new ComboBox<>();
     private final Label messageErreur = new Label();
+    private final TextField champRecherche = Composants.champRecherche("Billet, passager, trajet ou date...");
 
     public ReservationsView() {
         super(18);
         setPadding(new Insets(24));
 
-        // 1. Titre
+        // 1. En-tête : Titre à gauche + Recherche rapide sur les réservations à droite
         Label titre = new Label("Inscription à un Voyage & Réservations");
         titre.setStyle(Theme.TITRE_PAGE);
 
-        // 2. Recherche en direct + sélection du passager
+        Region espace = new Region();
+        HBox.setHgrow(espace, Priority.ALWAYS);
+
+        champRecherche.textProperty().addListener((obs, ancien, nouveau) -> rafraichirTableau());
+
+        HBox enTete = new HBox(12, titre, espace, champRecherche);
+        enTete.setAlignment(Pos.CENTER_LEFT);
+
+        // 2. Recherche en direct + sélection du passager pour nouvelle inscription
         TextField recherchePassager = new TextField();
         recherchePassager.setPromptText("Chercher passager (nom / tél)...");
         recherchePassager.setPrefWidth(210);
@@ -96,7 +107,6 @@ public class ReservationsView extends VBox {
             }
         });
 
-        // La fameuse barre complète qui regroupe tous les champs sur une même ligne :
         HBox barreInscription = new HBox(10, recherchePassager, comboPassagers, comboVoyages, placesField, btnInscrire);
         barreInscription.setAlignment(Pos.CENTER_LEFT);
 
@@ -105,7 +115,7 @@ public class ReservationsView extends VBox {
         rafraichirTableau();
         VBox.setVgrow(tableReservations, Priority.ALWAYS);
 
-        getChildren().addAll(titre, barreInscription, messageErreur, tableReservations);
+        getChildren().addAll(enTete, barreInscription, messageErreur, tableReservations);
     }
 
     private void configurerAffichageComboVoyage() {
@@ -151,13 +161,15 @@ public class ReservationsView extends VBox {
 
         TableColumn<Reservation, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
-           private final Button btnAnnuler = Composants.boutonSupprimer("Annuler");
+            private final Button btnAnnuler = Composants.boutonSupprimer("Annuler");
             {
                 btnAnnuler.setOnAction(e -> {
                     Reservation r = getTableView().getItems().get(getIndex());
-                    reservationLogique.annulerReservation(r);
-                    rafraichirTableau();
-                    rafraichirComboVoyages();
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment annuler cette réservation ?")) {
+                        reservationLogique.annulerReservation(r);
+                        rafraichirTableau();
+                        rafraichirComboVoyages();
+                    }
                 });
             }
 
@@ -173,8 +185,19 @@ public class ReservationsView extends VBox {
     }
 
     private void rafraichirTableau() {
-        tableReservations.setItems(FXCollections.observableArrayList(
-                reservationLogique.getToutesLesReservations()
-        ));
+        String requete = champRecherche.getText() == null ? "" : champRecherche.getText().trim().toLowerCase();
+        var toutes = reservationLogique.getToutesLesReservations();
+
+        if (requete.isEmpty()) {
+            tableReservations.setItems(FXCollections.observableArrayList(toutes));
+        } else {
+            var filtrees = toutes.stream()
+                    .filter(r -> (r.getId() != null && r.getId().toLowerCase().contains(requete))
+                            || (r.getNomPassager() != null && r.getNomPassager().toLowerCase().contains(requete))
+                            || (r.getTrajetInfo() != null && r.getTrajetInfo().toLowerCase().contains(requete))
+                            || (r.getDateReservation() != null && r.getDateReservation().toLowerCase().contains(requete)))
+                    .collect(Collectors.toList());
+            tableReservations.setItems(FXCollections.observableArrayList(filtrees));
+        }
     }
 }
