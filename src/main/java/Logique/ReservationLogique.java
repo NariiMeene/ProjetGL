@@ -4,6 +4,8 @@ import Modeles.Bus;
 import Modeles.Passager;
 import Modeles.Reservation;
 import Modeles.Voyage;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -30,16 +32,52 @@ public class ReservationLogique {
             }
         }
 
-        // 2. Vérifier la capacité maximale du bus affecté au voyage
+        // 2. Règle métier : pas deux voyages le même jour à la même heure ou sur un créneau qui se chevauche
+        String erreurConflit = verifierConflitHoraire(passager, voyage);
+        if (erreurConflit != null) {
+            return erreurConflit;
+        }
+
+        // 3. Vérifier la capacité maximale du bus affecté au voyage
         int capaciteBus = getCapaciteBus(voyage.getMatricule());
         if (capaciteBus > 0 && voyage.getNbpersonneInscrite() >= capaciteBus) {
             return "Ce voyage est complet (" + capaciteBus + "/" + capaciteBus + " places occupées).";
         }
 
-        // 3. Incrémenter le compteur d'inscrits sur le voyage et enregistrer dans Effectuer
+        // 4. Incrémenter le compteur d'inscrits sur le voyage et enregistrer dans Effectuer
         voyage.setNbpersonneInscrite(voyage.getNbpersonneInscrite() + 1);
         listeReservations.add(new Reservation(passager, voyage));
         return null; // Succès
+    }
+
+    private String verifierConflitHoraire(Passager passager, Voyage nouveauVoyage) {
+        if (nouveauVoyage.getDateDepart() == null) {
+            return null;
+        }
+
+        LocalTime heureDebutNouv = nouveauVoyage.getHeureDepart() != null ? nouveauVoyage.getHeureDepart() : LocalTime.of(8, 0);
+        LocalDateTime debutNouv = LocalDateTime.of(nouveauVoyage.getDateDepart(), heureDebutNouv);
+        LocalDateTime finNouv = debutNouv.plusHours(nouveauVoyage.getDuree());
+
+        for (Reservation r : listeReservations) {
+            if (r.getNumPassager() == passager.getNum()) {
+                Voyage vExistant = r.getVoyage();
+                if (vExistant != null && vExistant.getDateDepart() != null) {
+                    LocalTime heureDebutEx = vExistant.getHeureDepart() != null ? vExistant.getHeureDepart() : LocalTime.of(8, 0);
+                    LocalDateTime debutEx = LocalDateTime.of(vExistant.getDateDepart(), heureDebutEx);
+                    LocalDateTime finEx = debutEx.plusHours(vExistant.getDuree());
+
+                    // Même heure de départ ou chevauchement de durée (ex: 08:00->12:00 et 10:30->18:30)
+                    boolean chevauchement = debutNouv.isBefore(finEx) && finNouv.isAfter(debutEx);
+                    if (debutNouv.equals(debutEx) || chevauchement) {
+                        return "Conflit horaire : ce passager a déjà réservé le voyage #" + vExistant.getCodevoyage()
+                                + " le " + vExistant.getDateDepart() + " à " + heureDebutEx
+                                + " (durée " + vExistant.getDuree() + "h).";
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     // Annuler une réservation et décrémenter le nombre d'inscrits du voyage
