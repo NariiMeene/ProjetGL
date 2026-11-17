@@ -1,3 +1,4 @@
+DAO\ReservationDAO.class
 Logique\AuthentificationLogique.class
 Frontend\AuthentificationView.class
 Frontend\VoyageView$1.class
@@ -5,6 +6,7 @@ Modeles\Utilisateur.class
 ui\Theme.class
 Frontend\CadreView.class
 Frontend\ReservationsView.class
+DAO\PassagerDAO.class
 Logique\BusLogique.class
 Frontend\AdministrationView$1.class
 Frontend\ReservationsView$2.class
@@ -14,19 +16,24 @@ Frontend\DestinationsView$1.class
 Frontend\PassagersView$1.class
 Modeles\Passager.class
 Logique\PassagerLogique.class
+DAO\DestinationDAO.class
 Modeles\Destination.class
 Modeles\Voyage.class
 Logique\VoyageLogique.class
+DAO\busDAO.class
 Frontend\VoyageView.class
 Frontend\AdministrationView.class
 ui\BarreFenetre.class
+util\ConnexionDB.class
 Modeles\Bus.class
 Frontend\PassagersView.class
 Logique\DestinationLogique.class
 Modeles\Reservation.class
+DAO\UtilisateurDAO.class
 Frontend\DestinationsView.class
 Demarrage\main.class
 Frontend\BusView$1.class
 Frontend\ReservationsView$1.class
+DAO\VoyageDAO.class
 ui\Composants.class
 Frontend\BusView.class

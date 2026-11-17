@@ -11,8 +11,8 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
+import java.util.List;
 import java.util.stream.Collectors;
-
 
 public class BusView extends VBox {
 
@@ -36,7 +36,7 @@ public class BusView extends VBox {
         HBox enTete = new HBox(12, titre, espace, champRecherche);
         enTete.setAlignment(Pos.CENTER_LEFT);
 
-        // 2. Tableau des bus (Matricule, Marque, Modèle, Capacité, État)
+        // 2. Tableau des bus
         configurerTableau();
         rafraichirTableau();
         VBox.setVgrow(tableBus, Priority.ALWAYS);
@@ -70,15 +70,21 @@ public class BusView extends VBox {
             {
                 btnEtat.setOnAction(e -> {
                     Bus b = getTableView().getItems().get(getIndex());
-                    busLogique.basculerEtat(b);
-                    rafraichirTableau();
+                    if (busLogique.basculerEtat(b)) {
+                        rafraichirTableau();
+                    } else {
+                        afficherErreur("Impossible de modifier l'état du bus en base de données.");
+                    }
                 });
 
                 btnSuppr.setOnAction(e -> {
                     Bus b = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le bus " + b.getMatricule() + " ?")) {
-                        busLogique.supprimerBus(b);
-                        rafraichirTableau();
+                        if (busLogique.supprimerBus(b)) {
+                            rafraichirTableau();
+                        } else {
+                            afficherErreur("Impossible de supprimer ce bus (il est probablement déjà affecté à un voyage).");
+                        }
                     }
                 });
             }
@@ -90,8 +96,8 @@ public class BusView extends VBox {
             }
         });
 
-        tableBus.getColumns().addAll(colMatricule, colMarque, colModele, colNbPlaces, colEtat, colActions);
-        tableBus.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableBus.getColumns().setAll(List.of(colMatricule, colMarque, colModele, colNbPlaces, colEtat, colActions));
+        tableBus.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
     private HBox creerBarreAjout() {
@@ -107,23 +113,33 @@ public class BusView extends VBox {
         btnAjouter.setStyle(Theme.BTN_PRIMAIRE);
         btnAjouter.setOnAction(e -> {
             try {
-                if (!matField.getText().trim().isEmpty()
-                        && !marqField.getText().trim().isEmpty()
-                        && !modField.getText().trim().isEmpty()) {
-                    Bus b = new Bus(
-                            matField.getText().trim(),
-                            marqField.getText().trim(),
-                            modField.getText().trim(),
-                            Integer.parseInt(capField.getText().trim()),
-                            etatCombo.getValue()
-                    );
-                    if (busLogique.ajouterBus(b)) {
-                        rafraichirTableau();
-                        matField.clear(); marqField.clear(); modField.clear(); capField.clear();
-                    }
+                if (matField.getText().trim().isEmpty()
+                        || marqField.getText().trim().isEmpty()
+                        || modField.getText().trim().isEmpty()) {
+                    afficherErreur("Veuillez remplir tous les champs du bus.");
+                    return;
                 }
-            } catch (NumberFormatException ignored) {
-                // Nombre de places invalide
+                int nbPlaces = Integer.parseInt(capField.getText().trim());
+                if (nbPlaces <= 0) {
+                    afficherErreur("Le nombre de places doit être supérieur à 0.");
+                    return;
+                }
+
+                Bus b = new Bus(
+                        matField.getText().trim(),
+                        marqField.getText().trim(),
+                        modField.getText().trim(),
+                        nbPlaces,
+                        etatCombo.getValue()
+                );
+                if (busLogique.ajouterBus(b)) {
+                    rafraichirTableau();
+                    matField.clear(); marqField.clear(); modField.clear(); capField.clear();
+                } else {
+                    afficherErreur("Ce matricule existe déjà ou l'ajout en base a échoué.");
+                }
+            } catch (NumberFormatException ex) {
+                afficherErreur("Veuillez saisir un nombre valide pour la capacité.");
             }
         });
 
@@ -148,5 +164,13 @@ public class BusView extends VBox {
             tableBus.setItems(FXCollections.observableArrayList(filtres));
         }
         tableBus.refresh();
+    }
+
+    private void afficherErreur(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Erreur");
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 }

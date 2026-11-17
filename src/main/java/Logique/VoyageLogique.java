@@ -1,7 +1,15 @@
 package Logique;
 
+import DAO.VoyageDAO;
 import Modeles.Destination;
 import Modeles.Voyage;
+import util.ConnexionDB;
+
+import java.sql.Connection;
+import java.sql.Date;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -11,44 +19,33 @@ import java.util.stream.Collectors;
 
 public class VoyageLogique {
 
-    private static List<Voyage> listeVoyages = new ArrayList<>();
-    private static int compteurCode = 1;
-
-    static {
-        Voyage v1 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), LocalTime.of(8, 0), 4, 800.0, 18, "01234-126-06");
-        Voyage v2 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 15), LocalTime.of(10, 30), 8, 2200.0, 30, "04589-125-16");
-        Voyage v3 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), LocalTime.of(14, 0), 5, 1500.0, 12, "08712-124-31");
-        // Même bus que v1 ("01234-126-06"), mais le lendemain : valide !
-        Voyage v4 = new Voyage(compteurCode++, LocalDate.of(2026, 11, 16), LocalTime.of(16, 45), 3, 500.0, 25, "01234-126-06");
-
-        List<Destination> dests = new DestinationLogique().getToutesLesDestinations();
-        if (dests != null && !dests.isEmpty()) {
-            v1.ajouterDestination(dests.get(0));
-            if (dests.size() > 1) {
-                v1.ajouterDestination(dests.get(1));
-                v2.ajouterDestination(dests.get(1));
-            }
-            if (dests.size() > 2) {
-                v3.ajouterDestination(dests.get(2));
-            }
-            v4.ajouterDestination(dests.get(0));
-        }
-
-        listeVoyages.add(v1);
-        listeVoyages.add(v2);
-        listeVoyages.add(v3);
-        listeVoyages.add(v4);
-    }
+    private final VoyageDAO voyageDAO = new VoyageDAO();
 
     public List<Voyage> getTousLesVoyages() {
-        return listeVoyages;
+        try {
+            return voyageDAO.lister();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return new ArrayList<>();
+        }
+    }
+
+    public List<Voyage> getVoyagesDisponibles() {
+        try {
+            return voyageDAO.listerDisponibles();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return new ArrayList<>();
+        }
     }
 
     public Voyage rechercherParCode(int codeVoyage) {
-        return listeVoyages.stream()
-                .filter(v -> v.getCodevoyage() == codeVoyage)
-                .findFirst()
-                .orElse(null);
+        try {
+            return voyageDAO.trouver(codeVoyage);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return null;
+        }
     }
 
     // Vérifie si le bus est disponible sur le créneau [dateDepart + heureDepart, + duree]
@@ -59,10 +56,11 @@ public class VoyageLogique {
         LocalDateTime debutNouv = LocalDateTime.of(dateDepart, heureDepart);
         LocalDateTime finNouv = debutNouv.plusHours(duree);
 
-        for (Voyage v : listeVoyages) {
-            if (v.getMatricule() != null && v.getMatricule().equalsIgnoreCase(matricule.trim()) && v.getDateDepart() != null) {
-                LocalTime heureEx = v.getHeureDepart() != null ? v.getHeureDepart() : LocalTime.of(8, 0);
-                LocalDateTime debutEx = LocalDateTime.of(v.getDateDepart(), heureEx);
+        for (Voyage v : getTousLesVoyages()) {
+            if (v.getMatricule() != null && v.getMatricule().equalsIgnoreCase(matricule.trim()) && v.getDatedepart() != null) {
+                LocalDate dateEx = v.getDatedepart().toLocalDate();
+                LocalTime heureEx = v.getHeuredepart() != null ? v.getHeuredepart().toLocalTime() : LocalTime.of(8, 0);
+                LocalDateTime debutEx = LocalDateTime.of(dateEx, heureEx);
                 LocalDateTime finEx = debutEx.plusHours(v.getDuree());
 
                 boolean chevauchement = debutNouv.isBefore(finEx) && finNouv.isAfter(debutEx);
@@ -75,38 +73,52 @@ public class VoyageLogique {
     }
 
     public List<Voyage> rechercherVoyages(String requete) {
+        List<Voyage> tous = getTousLesVoyages();
         if (requete == null || requete.trim().isEmpty()) {
-            return listeVoyages;
+            return tous;
         }
         String r = requete.trim().toLowerCase();
 
-        return listeVoyages.stream()
+        return tous.stream()
                 .filter(v -> String.valueOf(v.getCodevoyage()).contains(r)
                         || (v.getCodeDest() != null && v.getCodeDest().toLowerCase().contains(r))
-                        || (v.getDateDepart() != null && v.getDateDepart().toString().contains(r))
-                        || (v.getHeureDepart() != null && v.getHeureDepart().toString().contains(r))
+                        || (v.getDatedepart() != null && v.getDatedepart().toString().contains(r))
+                        || (v.getHeuredepart() != null && v.getHeuredepart().toString().contains(r))
                         || (v.getMatricule() != null && v.getMatricule().toLowerCase().contains(r)))
                 .collect(Collectors.toList());
     }
 
     public boolean ajouterVoyage(LocalDate dateDepart, LocalTime heureDepart, int duree, double prix, String matricule, List<Destination> destinations) {
         if (!estGerant() || dateDepart == null || heureDepart == null || duree <= 0 || prix < 0
-                || matricule == null || matricule.trim().isEmpty()) {
+                || matricule == null || matricule.trim().isEmpty()
+                || destinations == null || destinations.isEmpty()) {
             return false;
         }
-        // Un bus peut faire plusieurs voyages, mais pas sur deux créneaux qui se chevauchent
         if (!estBusDisponible(matricule, dateDepart, heureDepart, duree)) {
             return false;
         }
 
-        Voyage nouveauVoyage = new Voyage(compteurCode++, dateDepart, heureDepart, duree, prix, 0, matricule.trim());
-        if (destinations != null) {
-            for (Destination d : destinations) {
-                nouveauVoyage.ajouterDestination(d);
-            }
+        try {
+            Voyage nouveauVoyage = new Voyage(
+                    0,
+                    Date.valueOf(dateDepart),
+                    duree,
+                    0,
+                    Time.valueOf(heureDepart),
+                    prix,
+                    null
+            );
+            nouveauVoyage.setMatricule(matricule.trim());
+
+            List<Integer> codesDestinations = destinations.stream()
+                    .map(Destination::getCode)
+                    .collect(Collectors.toList());
+
+            return voyageDAO.ajouter(nouveauVoyage, codesDestinations) > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
         }
-        listeVoyages.add(nouveauVoyage);
-        return true;
     }
 
     public boolean ajouterVoyage(LocalDate dateDepart, int duree, double prix, String matricule, List<Destination> destinations) {
@@ -115,27 +127,43 @@ public class VoyageLogique {
 
     public boolean affecterDestination(int codeVoyage, Destination destination) {
         if (!estGerant() || destination == null) return false;
-        Voyage v = rechercherParCode(codeVoyage);
-        if (v == null) return false;
-        boolean dejaPresente = v.getDestinations().stream()
-                .anyMatch(d -> d.getCode() == destination.getCode());
-        if (dejaPresente) return false;
-        v.ajouterDestination(destination);
-        return true;
+        String sql = "INSERT INTO Constitue (codevoyage, code) VALUES (?, ?)";
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, codeVoyage);
+            ps.setInt(2, destination.getCode());
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     public boolean retirerDestination(int codeVoyage, int codeDestination) {
         if (!estGerant()) return false;
-        Voyage v = rechercherParCode(codeVoyage);
-        if (v == null) return false;
-        return v.getDestinations().removeIf(d -> d.getCode() == codeDestination);
+        String sql = "DELETE FROM Constitue WHERE codevoyage = ? AND code = ?";
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, codeVoyage);
+            ps.setInt(2, codeDestination);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     public boolean supprimerVoyage(Voyage voyage) {
-        if (estGerant()) {
-            return listeVoyages.remove(voyage);
+        if (!estGerant() || voyage == null) {
+            return false;
         }
-        return false;
+        try {
+            voyageDAO.supprimer(voyage.getCodevoyage());
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     private boolean estGerant() {

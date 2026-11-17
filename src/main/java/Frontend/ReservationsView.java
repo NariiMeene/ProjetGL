@@ -16,9 +16,8 @@ import javafx.scene.layout.*;
 import javafx.util.StringConverter;
 import ui.Composants;
 import ui.Theme;
-import java.util.stream.Collectors;
-import java.time.LocalDate;
-
+import java.sql.Date;
+import java.util.List;
 
 public class ReservationsView extends VBox {
 
@@ -112,7 +111,7 @@ public class ReservationsView extends VBox {
             @Override
             public String toString(Voyage v) {
                 if (v == null) return "";
-                return "Voyage #" + v.getCodevoyage() + " | Départ : " + v.getDateDepart()
+                return "Voyage #" + v.getCodevoyage() + " | Départ : " + v.getDatedepart()
                         + " | Bus : " + v.getMatricule() + " (" + v.getNbpersonneInscrite() + " inscrits - " + v.getPrix() + " DA)";
             }
 
@@ -125,8 +124,17 @@ public class ReservationsView extends VBox {
 
     private void rafraichirComboVoyages() {
         Voyage selection = comboVoyages.getValue();
-        comboVoyages.setItems(FXCollections.observableArrayList(voyageLogique.getTousLesVoyages()));
-        comboVoyages.setValue(selection);
+        int codeSelection = selection != null ? selection.getCodevoyage() : -1;
+
+        List<Voyage> voyages = voyageLogique.getTousLesVoyages();
+        comboVoyages.setItems(FXCollections.observableArrayList(voyages));
+
+        if (codeSelection != -1) {
+            voyages.stream()
+                    .filter(v -> v.getCodevoyage() == codeSelection)
+                    .findFirst()
+                    .ifPresent(comboVoyages::setValue);
+        }
     }
 
     private void configurerTableau() {
@@ -142,7 +150,7 @@ public class ReservationsView extends VBox {
         TableColumn<Reservation, Integer> colCodeVoyage = new TableColumn<>("Code Voyage");
         colCodeVoyage.setCellValueFactory(new PropertyValueFactory<>("codeVoyage"));
 
-        TableColumn<Reservation, LocalDate> colDate = new TableColumn<>("Date de départ");
+        TableColumn<Reservation, Date> colDate = new TableColumn<>("Date de départ");
         colDate.setCellValueFactory(new PropertyValueFactory<>("dateDepart"));
 
         TableColumn<Reservation, String> colBus = new TableColumn<>("Bus (Matricule)");
@@ -159,9 +167,12 @@ public class ReservationsView extends VBox {
                 btnAnnuler.setOnAction(e -> {
                     Reservation r = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment annuler l'inscription de " + r.getNomPassager() + " sur le voyage #" + r.getCodeVoyage() + " ?")) {
-                        reservationLogique.annulerReservation(r);
-                        rafraichirTableau();
-                        rafraichirComboVoyages();
+                        if (reservationLogique.annulerReservation(r)) {
+                            rafraichirTableau();
+                            rafraichirComboVoyages();
+                        } else {
+                            afficherErreur("Impossible d'annuler cette réservation en base de données.");
+                        }
                     }
                 });
             }
@@ -173,8 +184,8 @@ public class ReservationsView extends VBox {
             }
         });
 
-        tableReservations.getColumns().addAll(colNumPassager, colPassager, colTel, colCodeVoyage, colDate, colBus, colPrix, colAction);
-        tableReservations.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableReservations.getColumns().setAll(List.of(colNumPassager, colPassager, colTel, colCodeVoyage, colDate, colBus, colPrix, colAction));
+        tableReservations.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
     private void rafraichirTableau() {
@@ -182,5 +193,13 @@ public class ReservationsView extends VBox {
         tableReservations.setItems(FXCollections.observableArrayList(
                 reservationLogique.rechercherReservations(requete)
         ));
+    }
+
+    private void afficherErreur(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Erreur");
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 }

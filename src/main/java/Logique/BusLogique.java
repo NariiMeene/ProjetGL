@@ -1,45 +1,65 @@
 package Logique;
 
+import DAO.busDAO;
 import Modeles.Bus;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
 public class BusLogique {
 
-    private static List<Bus> listeBus = new ArrayList<>();
-
-    static {
-        listeBus.add(new Bus("01234-126-06", "Mercedes-Benz", "Travego", 50, "En service"));
-        listeBus.add(new Bus("04589-125-16", "Hyundai", "Universe", 45, "En service"));
-        listeBus.add(new Bus("08712-124-31", "Yutong", "ZK6122H9", 53, "Maintenance"));
-    }
+    private final busDAO busDAO = new busDAO();
 
     public List<Bus> getTousLesBus() {
-        return listeBus;
+        try {
+            return busDAO.lister();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return new ArrayList<>();
+        }
     }
 
     public boolean ajouterBus(Bus nouveau) {
-        if (nouveau.getMatricule().isEmpty() || nouveau.getNbplaces() <= 0) {
+        if (nouveau == null || nouveau.getMatricule() == null || nouveau.getMatricule().trim().isEmpty()
+                || nouveau.getNbplaces() <= 0) {
             return false;
         }
-        for (Bus b : listeBus) {
-            if (b.getMatricule().equalsIgnoreCase(nouveau.getMatricule())) {
-                return false;
+        try {
+            for (Bus b : busDAO.lister()) {
+                if (b.getMatricule().equalsIgnoreCase(nouveau.getMatricule().trim())) {
+                    return false; // Matricule déjà existant
+                }
             }
-        }
-        listeBus.add(nouveau);
-        return true;
-    }
-
-    public void basculerEtat(Bus bus) {
-        if ("En service".equals(bus.getEtat())) {
-            bus.setEtat("Maintenance");
-        } else {
-            bus.setEtat("En service");
+            busDAO.ajouter(nouveau);
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
         }
     }
 
-    public void supprimerBus(Bus bus) {
-        listeBus.remove(bus);
+    public boolean basculerEtat(Bus bus) {
+        if (bus == null) return false;
+        String ancienEtat = bus.getEtat();
+        bus.setEtat("En service".equals(ancienEtat) ? "Maintenance" : "En service");
+        try {
+            busDAO.modifier(bus);
+            return true;
+        } catch (SQLException e) {
+            bus.setEtat(ancienEtat);
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    public boolean supprimerBus(Bus bus) {
+        if (bus == null) return false;
+        try {
+            busDAO.supprimer(bus.getMatricule());
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 }

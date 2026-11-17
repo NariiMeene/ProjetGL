@@ -11,7 +11,7 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
-
+import java.util.List;
 
 public class PassagersView extends VBox {
 
@@ -68,8 +68,11 @@ public class PassagersView extends VBox {
                 btnSuppr.setOnAction(e -> {
                     Passager p = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le passager " + p.getNom() + " " + p.getPrenom() + " ?")) {
-                        passagerLogique.supprimerPassager(p);
-                        rafraichirTableau();
+                        if (passagerLogique.supprimerPassager(p)) {
+                            rafraichirTableau();
+                        } else {
+                            afficherErreur("Impossible de supprimer ce passager en base de données.");
+                        }
                     }
                 });
             }
@@ -81,8 +84,8 @@ public class PassagersView extends VBox {
             }
         });
 
-        tablePassagers.getColumns().addAll(colNum, colNom, colPrenom, colAdresse, colTel, colAction);
-        tablePassagers.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tablePassagers.getColumns().setAll(List.of(colNum, colNom, colPrenom, colAdresse, colTel, colAction));
+        tablePassagers.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
     private HBox creerBarreAjout() {
@@ -94,15 +97,20 @@ public class PassagersView extends VBox {
         MFXButton btnAjouter = new MFXButton("+ Enregistrer Passager");
         btnAjouter.setStyle(Theme.BTN_PRIMAIRE);
         btnAjouter.setOnAction(e -> {
-            if (!nomField.getText().trim().isEmpty() && !prenomField.getText().trim().isEmpty()) {
-                passagerLogique.ajouterPassager(
-                        nomField.getText().trim(),
-                        prenomField.getText().trim(),
-                        adresseField.getText().trim(),
-                        telField.getText().trim()
-                );
+            if (nomField.getText().trim().isEmpty() || prenomField.getText().trim().isEmpty()) {
+                afficherErreur("Veuillez renseigner au moins le nom et le prénom du passager.");
+                return;
+            }
+            if (passagerLogique.ajouterPassager(
+                    nomField.getText().trim(),
+                    prenomField.getText().trim(),
+                    adresseField.getText().trim(),
+                    telField.getText().trim()
+            )) {
                 rafraichirTableau();
                 nomField.clear(); prenomField.clear(); adresseField.clear(); telField.clear();
+            } else {
+                afficherErreur("Erreur lors de l'enregistrement du passager en base de données.");
             }
         });
 
@@ -116,5 +124,13 @@ public class PassagersView extends VBox {
         tablePassagers.setItems(FXCollections.observableArrayList(
                 passagerLogique.rechercherPassagers(requete)
         ));
+    }
+
+    private void afficherErreur(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Erreur");
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 }

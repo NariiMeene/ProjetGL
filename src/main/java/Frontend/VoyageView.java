@@ -20,10 +20,14 @@ import javafx.scene.layout.VBox;
 import ui.Composants;
 import ui.Theme;
 
+import java.sql.Date;
+import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 import java.util.stream.Collectors;
 
 public class VoyageView extends VBox {
@@ -71,11 +75,11 @@ public class VoyageView extends VBox {
         TableColumn<Voyage, String> colCodeDest = new TableColumn<>("Code Dest");
         colCodeDest.setCellValueFactory(new PropertyValueFactory<>("codeDest"));
 
-        TableColumn<Voyage, LocalDate> colDate = new TableColumn<>("Date de départ");
-        colDate.setCellValueFactory(new PropertyValueFactory<>("dateDepart"));
+        TableColumn<Voyage, Date> colDate = new TableColumn<>("Date de départ");
+        colDate.setCellValueFactory(new PropertyValueFactory<>("datedepart"));
 
-        TableColumn<Voyage, LocalTime> colHeure = new TableColumn<>("Heure");
-        colHeure.setCellValueFactory(new PropertyValueFactory<>("heureDepart"));
+        TableColumn<Voyage, Time> colHeure = new TableColumn<>("Heure");
+        colHeure.setCellValueFactory(new PropertyValueFactory<>("heuredepart"));
 
         TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (h)");
         colDuree.setCellValueFactory(new PropertyValueFactory<>("duree"));
@@ -89,8 +93,9 @@ public class VoyageView extends VBox {
         TableColumn<Voyage, String> colMatricule = new TableColumn<>("Bus (Matricule)");
         colMatricule.setCellValueFactory(new PropertyValueFactory<>("matricule"));
 
-        tableVoyages.getColumns().addAll(colCode, colCodeDest, colDate, colHeure, colDuree, colPrix, colInscrits, colMatricule);
-        tableVoyages.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        List<TableColumn<Voyage, ?>> colonnes = new ArrayList<>(
+                List.of(colCode, colCodeDest, colDate, colHeure, colDuree, colPrix, colInscrits, colMatricule)
+        );
 
         if (estGerant) {
             TableColumn<Voyage, Void> colAction = new TableColumn<>("Action");
@@ -101,8 +106,11 @@ public class VoyageView extends VBox {
                     btnSuppr.setOnAction(e -> {
                         Voyage v = getTableView().getItems().get(getIndex());
                         if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage #" + v.getCodevoyage() + " ?")) {
-                            voyageLogique.supprimerVoyage(v);
-                            rafraichirTableau();
+                            if (voyageLogique.supprimerVoyage(v)) {
+                                rafraichirTableau();
+                            } else {
+                                afficherErreur(Alert.AlertType.ERROR, "Erreur", "Impossible de supprimer ce voyage en base de données.");
+                            }
                         }
                     });
                 }
@@ -113,8 +121,11 @@ public class VoyageView extends VBox {
                     setGraphic(empty ? null : btnSuppr);
                 }
             });
-            tableVoyages.getColumns().add(colAction);
+            colonnes.add(colAction);
         }
+
+        tableVoyages.getColumns().setAll(colonnes);
+        tableVoyages.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
     private HBox creerBarreAjout() {
@@ -159,29 +170,32 @@ public class VoyageView extends VBox {
                 double prix = Double.parseDouble(prixField.getText().trim());
                 Bus busSelectionne = busCombo.getValue();
 
-                if (destSelectionnee != null && date != null && duree > 0 && prix >= 0 && busSelectionne != null) {
-                    if (!voyageLogique.estBusDisponible(busSelectionne.getMatricule(), date, heure, duree)) {
-                        Alert alerte = new Alert(Alert.AlertType.WARNING);
-                        alerte.setTitle("Bus indisponible");
-                        alerte.setHeaderText(null);
-                        alerte.setContentText("Le bus " + busSelectionne.getMatricule()
-                                + " est déjà affecté à un autre voyage sur ce créneau horaire.");
-                        alerte.showAndWait();
-                        return;
-                    }
-
-                    if (voyageLogique.ajouterVoyage(date, heure, duree, prix, busSelectionne.getMatricule(),
-                            Collections.singletonList(destSelectionnee))) {
-                        rafraichirTableau();
-                        destCombo.getSelectionModel().clearSelection();
-                        heureField.clear();
-                        dureeField.clear();
-                        prixField.clear();
-                        busCombo.getSelectionModel().clearSelection();
-                    }
+                if (destSelectionnee == null || date == null || duree <= 0 || prix < 0 || busSelectionne == null) {
+                    afficherErreur(Alert.AlertType.WARNING, "Champs invalides", "Veuillez remplir correctement tous les champs du voyage.");
+                    return;
                 }
-            } catch (DateTimeParseException | NumberFormatException ignored) {
-                // Heure (ex: 08:30), durée ou prix invalide
+
+                if (!voyageLogique.estBusDisponible(busSelectionne.getMatricule(), date, heure, duree)) {
+                    afficherErreur(Alert.AlertType.WARNING, "Bus indisponible",
+                            "Le bus " + busSelectionne.getMatricule() + " est déjà affecté à un autre voyage sur ce créneau horaire.");
+                    return;
+                }
+
+                if (voyageLogique.ajouterVoyage(date, heure, duree, prix, busSelectionne.getMatricule(),
+                        Collections.singletonList(destSelectionnee))) {
+                    rafraichirTableau();
+                    destCombo.getSelectionModel().clearSelection();
+                    heureField.clear();
+                    dureeField.clear();
+                    prixField.clear();
+                    busCombo.getSelectionModel().clearSelection();
+                } else {
+                    afficherErreur(Alert.AlertType.ERROR, "Erreur", "Échec de l'enregistrement du voyage en base de données.");
+                }
+            } catch (DateTimeParseException ex) {
+                afficherErreur(Alert.AlertType.WARNING, "Heure invalide", "Format d'heure attendu : HH:mm (ex: 08:30).");
+            } catch (NumberFormatException ex) {
+                afficherErreur(Alert.AlertType.WARNING, "Saisie invalide", "Veuillez saisir des valeurs numériques valides pour la durée et le prix.");
             }
         });
 
@@ -195,5 +209,13 @@ public class VoyageView extends VBox {
         tableVoyages.setItems(FXCollections.observableArrayList(
                 voyageLogique.rechercherVoyages(requete)
         ));
+    }
+
+    private void afficherErreur(Alert.AlertType type, String titre, String message) {
+        Alert alerte = new Alert(type);
+        alerte.setTitle(titre);
+        alerte.setHeaderText(null);
+        alerte.setContentText(message);
+        alerte.showAndWait();
     }
 }

@@ -1,26 +1,26 @@
 package Logique;
 
+import DAO.UtilisateurDAO;
 import Modeles.Utilisateur;
 import io.github.palexdev.materialfx.controls.MFXButton;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
 
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
 public class AuthentificationLogique {
 
+    // Compte administrateur unique (hors base de données)
+    private static final String ADMIN_LOGIN = "admin";
+    private static final String ADMIN_PASS = "admin";
+
     // Garde en mémoire l'utilisateur actuellement connecté dans toute l'application
     public static Utilisateur utilisateurConnecte = null;
 
-    // Liste partagée en mémoire (permet aux nouveaux comptes créés de se connecter immédiatement)
-    private static List<Utilisateur> utilisateurs = new ArrayList<>();
-
-    static {
-        utilisateurs.add(new Utilisateur("agent", "1234", "Agent Guichet 1", "AGENT"));
-        utilisateurs.add(new Utilisateur("admin", "admin", "Administrateur VoyaBus", "ADMIN"));
-    }
+    private final UtilisateurDAO utilisateurDAO = new UtilisateurDAO();
 
     // Constructeur sans paramètre pour l'écran Administration
     public AuthentificationLogique() {
@@ -40,64 +40,87 @@ public class AuthentificationLogique {
                 return;
             }
 
-            Utilisateur trouve = verifierIdentifiants(user, pass);
-
-            if (trouve != null) {
-                utilisateurConnecte = trouve;
+            // 1. Vérification du compte ADMIN unique (en dur, pas en BDD)
+            if (ADMIN_LOGIN.equalsIgnoreCase(user) && ADMIN_PASS.equals(pass)) {
+                utilisateurConnecte = new Utilisateur(0, ADMIN_LOGIN, ADMIN_PASS, "ADMIN");
                 statusLabel.setVisible(false);
                 onSucces.run();
-            } else {
-                statusLabel.setText("Identifiant ou mot de passe incorrect.");
+                return;
+            }
+
+            // 2. Sinon, vérification des comptes AGENT dans la base de données
+            try {
+                Utilisateur trouve = utilisateurDAO.authentifier(user, pass);
+                if (trouve != null) {
+                    utilisateurConnecte = trouve;
+                    statusLabel.setVisible(false);
+                    onSucces.run();
+                } else {
+                    statusLabel.setText("Identifiant ou mot de passe incorrect.");
+                    statusLabel.setVisible(true);
+                }
+            } catch (SQLException ex) {
+                ex.printStackTrace();
+                statusLabel.setText("Erreur de connexion à la base de données.");
                 statusLabel.setVisible(true);
             }
         });
     }
 
-    private Utilisateur verifierIdentifiants(String user, String pass) {
-        for (Utilisateur u : utilisateurs) {
-            if (u.getNomUtilisateur().equals(user) && u.getMotDePasse().equals(pass)) {
-                return u;
-            }
-        }
-        return null;
-    }
-
-    // --- Méthodes d'administration des comptes (réservées au Gérant / ADMIN) ---
+    // --- Méthodes d'administration des comptes AGENTS (réservées à l'ADMIN unique) ---
 
     public List<Utilisateur> getTousLesUtilisateurs() {
-        return utilisateurs;
+        try {
+            return utilisateurDAO.lister();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return new ArrayList<>();
+        }
     }
 
-    public String ajouterUtilisateur(String identifiant, String motDePasse, String nomComplet, String role) {
+    public String ajouterUtilisateur(String identifiant, String motDePasse) {
         if (!estGerant()) {
             return "Accès refusé.";
         }
-        if (identifiant.isEmpty() || motDePasse.isEmpty() || nomComplet.isEmpty()) {
+        if (identifiant == null || identifiant.trim().isEmpty() || motDePasse == null || motDePasse.isEmpty()) {
             return "Veuillez remplir tous les champs.";
         }
-        for (Utilisateur u : utilisateurs) {
-            if (u.getNomUtilisateur().equalsIgnoreCase(identifiant)) {
-                return "Cet identifiant existe déjà.";
-            }
+        String loginPropre = identifiant.trim();
+        if (ADMIN_LOGIN.equalsIgnoreCase(loginPropre)) {
+            return "Cet identifiant est réservé à l'administrateur unique.";
         }
-        utilisateurs.add(new Utilisateur(identifiant, motDePasse, nomComplet, role));
-        return null; // Succès
+        try {
+            for (Utilisateur u : utilisateurDAO.lister()) {
+                if (u.getLogin().equalsIgnoreCase(loginPropre)) {
+                    return "Cet identifiant existe déjà.";
+                }
+            }
+            Utilisateur nouvelAgent = new Utilisateur(0, loginPropre, motDePasse, "AGENT");
+            return utilisateurDAO.ajouter(nouvelAgent) != -1 ? null : "Erreur lors de la création du compte.";
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "Erreur base de données : " + e.getMessage();
+        }
     }
 
-    public boolean supprimerUtilisateur(Utilisateur cible) {
+    public String supprimerUtilisateur(Utilisateur cible) {
         if (!estGerant() || cible == null) {
-            return false;
+            return "Accès refusé.";
         }
-        // Empêche le gérant de supprimer son propre compte connecté
-        if (cible.getNomUtilisateur().equals(utilisateurConnecte.getNomUtilisateur())) {
-            return false;
+        if ("ADMIN".equalsIgnoreCase(cible.getRole())) {
+            return "Le compte administrateur unique ne peut pas être supprimé.";
         }
-        return utilisateurs.remove(cible);
+        try {
+            utilisateurDAO.supprimer(cible.getId());
+            return null; // Succès
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "Erreur base de données : " + e.getMessage();
+        }
     }
 
     private boolean estGerant() {
-        return utilisateurConnecte != null && "ADMIN".equals(utilisateurConnecte.getRole());
+        return utilisateurConnecte != null && "ADMIN".equalsIgnoreCase(utilisateurConnecte.getRole());
     }
 }
-    
 

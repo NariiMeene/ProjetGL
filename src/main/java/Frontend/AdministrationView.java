@@ -11,6 +11,8 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
+
+import java.util.List;
 import java.util.stream.Collectors;
 
 public class AdministrationView extends VBox {
@@ -18,14 +20,14 @@ public class AdministrationView extends VBox {
     private final AuthentificationLogique authLogique = new AuthentificationLogique();
     private final TableView<Utilisateur> tableUtilisateurs = new TableView<>();
     private final Label messageErreur = new Label();
-    private final TextField champRecherche = Composants.champRecherche("Identifiant, nom ou rôle...");
+    private final TextField champRecherche = Composants.champRecherche("ID ou identifiant agent...");
 
     public AdministrationView() {
         super(18);
         setPadding(new Insets(24));
 
         // 1. En-tête : Titre à gauche + Recherche rapide instantanée à droite
-        Label titre = new Label("Gestion des Comptes Agents & Gérants");
+        Label titre = new Label("Gestion des Comptes Agents");
         titre.setStyle(Theme.TITRE_PAGE);
 
         Region espace = new Region();
@@ -36,12 +38,12 @@ public class AdministrationView extends VBox {
         HBox enTete = new HBox(12, titre, espace, champRecherche);
         enTete.setAlignment(Pos.CENTER_LEFT);
 
-        // 2. Tableau des comptes
+        // 2. Tableau des comptes agents
         configurerTableau();
         rafraichirTableau();
         VBox.setVgrow(tableUtilisateurs, Priority.ALWAYS);
 
-        // 3. Formulaire de création d'un compte
+        // 3. Formulaire de création d'un compte agent
         messageErreur.setStyle(Theme.MESSAGE_ERREUR);
         messageErreur.setVisible(false);
 
@@ -49,11 +51,11 @@ public class AdministrationView extends VBox {
     }
 
     private void configurerTableau() {
-        TableColumn<Utilisateur, String> colUser = new TableColumn<>("Identifiant");
-        colUser.setCellValueFactory(new PropertyValueFactory<>("nomUtilisateur"));
+        TableColumn<Utilisateur, Integer> colId = new TableColumn<>("ID");
+        colId.setCellValueFactory(new PropertyValueFactory<>("id"));
 
-        TableColumn<Utilisateur, String> colNom = new TableColumn<>("Nom Complet");
-        colNom.setCellValueFactory(new PropertyValueFactory<>("nomComplet"));
+        TableColumn<Utilisateur, String> colUser = new TableColumn<>("Identifiant Agent");
+        colUser.setCellValueFactory(new PropertyValueFactory<>("login"));
 
         TableColumn<Utilisateur, String> colRole = new TableColumn<>("Rôle");
         colRole.setCellValueFactory(new PropertyValueFactory<>("role"));
@@ -61,12 +63,14 @@ public class AdministrationView extends VBox {
         TableColumn<Utilisateur, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
             private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+
             {
                 btnSuppr.setOnAction(e -> {
                     Utilisateur u = getTableView().getItems().get(getIndex());
-                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer l'utilisateur " + u.getNomComplet() + " ?")) {
-                        if (!authLogique.supprimerUtilisateur(u)) {
-                            messageErreur.setText("Impossible de supprimer le compte actuellement connecté.");
+                    if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer l'agent " + u.getLogin() + " ?")) {
+                        String erreur = authLogique.supprimerUtilisateur(u);
+                        if (erreur != null) {
+                            messageErreur.setText(erreur);
                             messageErreur.setVisible(true);
                         } else {
                             messageErreur.setVisible(false);
@@ -83,26 +87,25 @@ public class AdministrationView extends VBox {
             }
         });
 
-        tableUtilisateurs.getColumns().addAll(colUser, colNom, colRole, colAction);
-        tableUtilisateurs.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableUtilisateurs.getColumns().setAll(List.of(colId, colUser, colRole, colAction));
+        tableUtilisateurs.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
     private HBox creerBarreAjout() {
-        TextField userField = new TextField(); userField.setPromptText("Identifiant (ex: agent2)"); userField.setPrefWidth(170);
-        PasswordField passField = new PasswordField(); passField.setPromptText("Mot de passe"); passField.setPrefWidth(150);
-        TextField nomField = new TextField(); nomField.setPromptText("Nom complet (ex: Agent Guichet 2)"); nomField.setPrefWidth(220);
+        TextField userField = new TextField();
+        userField.setPromptText("Identifiant agent (ex: agent2)");
+        userField.setPrefWidth(240);
 
-        ComboBox<String> roleCombo = new ComboBox<>(FXCollections.observableArrayList("AGENT", "ADMIN"));
-        roleCombo.setValue("AGENT");
+        PasswordField passField = new PasswordField();
+        passField.setPromptText("Mot de passe");
+        passField.setPrefWidth(200);
 
-        MFXButton btnAjouter = new MFXButton("+ Créer Compte");
+        MFXButton btnAjouter = new MFXButton("+ Créer Agent");
         btnAjouter.setStyle(Theme.BTN_PRIMAIRE);
         btnAjouter.setOnAction(e -> {
             String erreur = authLogique.ajouterUtilisateur(
                     userField.getText().trim(),
-                    passField.getText(),
-                    nomField.getText().trim(),
-                    roleCombo.getValue()
+                    passField.getText()
             );
             if (erreur != null) {
                 messageErreur.setText(erreur);
@@ -110,11 +113,12 @@ public class AdministrationView extends VBox {
             } else {
                 messageErreur.setVisible(false);
                 rafraichirTableau();
-                userField.clear(); passField.clear(); nomField.clear();
+                userField.clear();
+                passField.clear();
             }
         });
 
-        HBox box = new HBox(10, userField, passField, nomField, roleCombo, btnAjouter);
+        HBox box = new HBox(10, userField, passField, btnAjouter);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
     }
@@ -127,9 +131,8 @@ public class AdministrationView extends VBox {
             tableUtilisateurs.setItems(FXCollections.observableArrayList(tous));
         } else {
             var filtres = tous.stream()
-                    .filter(u -> (u.getNomUtilisateur() != null && u.getNomUtilisateur().toLowerCase().contains(requete))
-                            || (u.getNomComplet() != null && u.getNomComplet().toLowerCase().contains(requete))
-                            || (u.getRole() != null && u.getRole().toLowerCase().contains(requete)))
+                    .filter(u -> String.valueOf(u.getId()).contains(requete)
+                            || (u.getLogin() != null && u.getLogin().toLowerCase().contains(requete)))
                     .collect(Collectors.toList());
             tableUtilisateurs.setItems(FXCollections.observableArrayList(filtres));
         }

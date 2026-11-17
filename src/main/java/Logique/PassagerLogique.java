@@ -1,40 +1,62 @@
 package Logique;
 
+import DAO.PassagerDAO;
 import Modeles.Passager;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 public class PassagerLogique {
 
-    private static List<Passager> listePassagers = new ArrayList<>();
-    private static int compteurNum = 1;
-
-    static {
-        // Données temporaires alignées sur la BDD (num auto-incrémenté)
-        listePassagers.add(new Passager(compteurNum++, "Benali", "Karim", "Cité Tobbal, Béjaïa", "0550123456"));
-        listePassagers.add(new Passager(compteurNum++, "Mansouri", "Sarah", "Hydra, Alger", "0661987654"));
-        listePassagers.add(new Passager(compteurNum++, "Haddad", "Yacine", "Hai Essalam, Oran", "0770456123"));
-    }
+    private final PassagerDAO passagerDAO = new PassagerDAO();
 
     public List<Passager> getTousLesPassagers() {
-        return listePassagers;
+        try {
+            return passagerDAO.lister();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return new ArrayList<>();
+        }
     }
 
-    public void ajouterPassager(String nom, String prenom, String adresse, String telephone) {
-        listePassagers.add(new Passager(compteurNum++, nom, prenom, adresse, telephone));
+    public boolean ajouterPassager(String nom, String prenom, String adresse, String telephone) {
+        if (nom == null || nom.trim().isEmpty() || prenom == null || prenom.trim().isEmpty()) {
+            return false;
+        }
+        try {
+            Passager nouveau = new Passager(
+                    0,
+                    nom.trim(),
+                    prenom.trim(),
+                    adresse != null ? adresse.trim() : "",
+                    telephone != null ? telephone.trim() : ""
+            );
+            return passagerDAO.ajouter(nouveau) != -1;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
-    public void supprimerPassager(Passager passager) {
-        listePassagers.remove(passager);
+    public boolean supprimerPassager(Passager passager) {
+        if (passager == null) return false;
+        try {
+            passagerDAO.supprimer(passager.getNum());
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 
     public List<Passager> rechercherPassagers(String requete) {
+        List<Passager> tous = getTousLesPassagers();
         if (requete == null || requete.trim().isEmpty()) {
-            return listePassagers;
+            return tous;
         }
         String r = requete.trim().toLowerCase();
-        return listePassagers.stream()
+        return tous.stream()
                 .filter(p -> String.valueOf(p.getNum()).contains(r)
                         || (p.getNom() != null && p.getNom().toLowerCase().contains(r))
                         || (p.getPrenom() != null && p.getPrenom().toLowerCase().contains(r))

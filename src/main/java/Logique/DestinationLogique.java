@@ -1,24 +1,22 @@
 package Logique;
 
+import DAO.DestinationDAO;
 import Modeles.Destination;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
 public class DestinationLogique {
 
-    private static List<Destination> listeDestinations = new ArrayList<>();
-    private static int compteurCode = 1;
-
-    static {
-        // Données temporaires alignées sur la BDD (code auto-incrémenté)
-        listeDestinations.add(new Destination(compteurCode++, "Alger"));
-        listeDestinations.add(new Destination(compteurCode++, "Béjaïa"));
-        listeDestinations.add(new Destination(compteurCode++, "Oran"));
-        listeDestinations.add(new Destination(compteurCode++, "Constantine"));
-    }
+    private final DestinationDAO destinationDAO = new DestinationDAO();
 
     public List<Destination> getToutesLesDestinations() {
-        return listeDestinations;
+        try {
+            return destinationDAO.lister();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return new ArrayList<>();
+        }
     }
 
     public boolean ajouterDestination(String nomVille) {
@@ -26,16 +24,28 @@ public class DestinationLogique {
             return false;
         }
         String villePropre = nomVille.trim();
-        for (Destination d : listeDestinations) {
-            if (d.getNomVille().equalsIgnoreCase(villePropre)) {
-                return false; // Évite les doublons de ville
+        try {
+            for (Destination d : destinationDAO.lister()) {
+                if (d.getNomVille().equalsIgnoreCase(villePropre)) {
+                    return false; // Évite les doublons de ville
+                }
             }
+            Destination nouvelle = new Destination(0, villePropre);
+            return destinationDAO.ajouter(nouvelle) != -1;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
         }
-        listeDestinations.add(new Destination(compteurCode++, villePropre));
-        return true;
     }
 
-    public void supprimerDestination(Destination destination) {
-        listeDestinations.remove(destination);
+    public boolean supprimerDestination(Destination destination) {
+        if (destination == null) return false;
+        try {
+            destinationDAO.supprimer(destination.getCode());
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
     }
 }

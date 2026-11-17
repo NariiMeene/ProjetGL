@@ -1,9 +1,12 @@
 package Logique;
 
+import DAO.ReservationDAO;
 import Modeles.Bus;
 import Modeles.Passager;
 import Modeles.Reservation;
 import Modeles.Voyage;
+import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -12,11 +15,16 @@ import java.util.stream.Collectors;
 
 public class ReservationLogique {
 
-    private static List<Reservation> listeReservations = new ArrayList<>();
+    private final ReservationDAO reservationDAO = new ReservationDAO();
     private final BusLogique busLogique = new BusLogique();
 
     public List<Reservation> getToutesLesReservations() {
-        return listeReservations;
+        try {
+            return reservationDAO.lister();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return new ArrayList<>();
+        }
     }
 
     // Inscrire un passager à un voyage (retourne null si succès, sinon le message d'erreur)
@@ -25,53 +33,63 @@ public class ReservationLogique {
             return "Veuillez sélectionner un passager et un voyage.";
         }
 
-        // 1. Contrainte PRIMARY KEY (num, codevoyage) : pas de doublon
-        for (Reservation r : listeReservations) {
-            if (r.getNumPassager() == passager.getNum() && r.getCodeVoyage() == voyage.getCodevoyage()) {
+        try {
+            // 1. Contrainte PRIMARY KEY (num, codevoyage) : pas de doublon
+            if (reservationDAO.existe(passager.getNum(), voyage.getCodevoyage())) {
                 return "Ce passager est déjà inscrit sur le voyage #" + voyage.getCodevoyage() + ".";
             }
-        }
 
-        // 2. Règle métier : pas deux voyages le même jour à la même heure ou sur un créneau qui se chevauche
-        String erreurConflit = verifierConflitHoraire(passager, voyage);
-        if (erreurConflit != null) {
-            return erreurConflit;
-        }
+            // 2. Règle métier : pas deux voyages le même jour à la même heure ou sur un créneau qui se chevauche
+            List<Reservation> existantes = reservationDAO.lister();
+            String erreurConflit = verifierConflitHoraire(passager, voyage, existantes);
+            if (erreurConflit != null) {
+                return erreurConflit;
+            }
 
-        // 3. Vérifier la capacité maximale du bus affecté au voyage
-        int capaciteBus = getCapaciteBus(voyage.getMatricule());
-        if (capaciteBus > 0 && voyage.getNbpersonneInscrite() >= capaciteBus) {
-            return "Ce voyage est complet (" + capaciteBus + "/" + capaciteBus + " places occupées).";
-        }
+            // 3. Vérifier la capacité maximale du bus affecté au voyage
+            int capaciteBus = getCapaciteBus(voyage.getMatricule());
+            if (capaciteBus > 0 && voyage.getNbpersonneInscrite() >= capaciteBus) {
+                return "Ce voyage est complet (" + capaciteBus + "/" + capaciteBus + " places occupées).";
+            }
 
-        // 4. Incrémenter le compteur d'inscrits sur le voyage et enregistrer dans Effectuer
-        voyage.setNbpersonneInscrite(voyage.getNbpersonneInscrite() + 1);
-        listeReservations.add(new Reservation(passager, voyage));
-        return null; // Succès
+            // 4. Enregistrer en base (transaction Effectuer + incrément Voyage)
+            reservationDAO.ajouter(passager.getNum(), voyage.getCodevoyage());
+            voyage.setNbpersonneInscrite(voyage.getNbpersonneInscrite() + 1);
+            return null; // Succès
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return e.getMessage() != null ? e.getMessage() : "Erreur lors de l'enregistrement de la réservation.";
+        }
     }
 
-    private String verifierConflitHoraire(Passager passager, Voyage nouveauVoyage) {
-        if (nouveauVoyage.getDateDepart() == null) {
+    private String verifierConflitHoraire(Passager passager, Voyage nouveauVoyage, List<Reservation> existantes) {
+        if (nouveauVoyage.getDatedepart() == null) {
             return null;
         }
 
-        LocalTime heureDebutNouv = nouveauVoyage.getHeureDepart() != null ? nouveauVoyage.getHeureDepart() : LocalTime.of(8, 0);
-        LocalDateTime debutNouv = LocalDateTime.of(nouveauVoyage.getDateDepart(), heureDebutNouv);
+        LocalDate dateNouv = nouveauVoyage.getDatedepart().toLocalDate();
+        LocalTime heureDebutNouv = nouveauVoyage.getHeuredepart() != null
+                ? nouveauVoyage.getHeuredepart().toLocalTime()
+                : LocalTime.of(8, 0);
+        LocalDateTime debutNouv = LocalDateTime.of(dateNouv, heureDebutNouv);
         LocalDateTime finNouv = debutNouv.plusHours(nouveauVoyage.getDuree());
 
-        for (Reservation r : listeReservations) {
+        for (Reservation r : existantes) {
             if (r.getNumPassager() == passager.getNum()) {
                 Voyage vExistant = r.getVoyage();
-                if (vExistant != null && vExistant.getDateDepart() != null) {
-                    LocalTime heureDebutEx = vExistant.getHeureDepart() != null ? vExistant.getHeureDepart() : LocalTime.of(8, 0);
-                    LocalDateTime debutEx = LocalDateTime.of(vExistant.getDateDepart(), heureDebutEx);
+                if (vExistant != null && vExistant.getDatedepart() != null) {
+                    LocalDate dateEx = vExistant.getDatedepart().toLocalDate();
+                    LocalTime heureDebutEx = vExistant.getHeuredepart() != null
+                            ? vExistant.getHeuredepart().toLocalTime()
+                            : LocalTime.of(8, 0);
+                    LocalDateTime debutEx = LocalDateTime.of(dateEx, heureDebutEx);
                     LocalDateTime finEx = debutEx.plusHours(vExistant.getDuree());
 
-                    // Même heure de départ ou chevauchement de durée (ex: 08:00->12:00 et 10:30->18:30)
                     boolean chevauchement = debutNouv.isBefore(finEx) && finNouv.isAfter(debutEx);
                     if (debutNouv.equals(debutEx) || chevauchement) {
                         return "Conflit horaire : ce passager a déjà réservé le voyage #" + vExistant.getCodevoyage()
-                                + " le " + vExistant.getDateDepart() + " à " + heureDebutEx
+                                + " le " + dateEx + " à " + heureDebutEx
                                 + " (durée " + vExistant.getDuree() + "h).";
                     }
                 }
@@ -80,23 +98,30 @@ public class ReservationLogique {
         return null;
     }
 
-    // Annuler une réservation et décrémenter le nombre d'inscrits du voyage
-    public void annulerReservation(Reservation reservation) {
-        if (listeReservations.remove(reservation)) {
+    // Annuler une réservation en base et décrémenter le nombre d'inscrits du voyage
+    public boolean annulerReservation(Reservation reservation) {
+        if (reservation == null) return false;
+        try {
+            reservationDAO.supprimer(reservation.getNumPassager(), reservation.getCodeVoyage());
             Voyage v = reservation.getVoyage();
-            if (v.getNbpersonneInscrite() > 0) {
+            if (v != null && v.getNbpersonneInscrite() > 0) {
                 v.setNbpersonneInscrite(v.getNbpersonneInscrite() - 1);
             }
+            return true;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
         }
     }
 
     // Recherche rapide par passager, téléphone, code voyage ou matricule bus
     public List<Reservation> rechercherReservations(String requete) {
+        List<Reservation> toutes = getToutesLesReservations();
         if (requete == null || requete.trim().isEmpty()) {
-            return listeReservations;
+            return toutes;
         }
         String r = requete.trim().toLowerCase();
-        return listeReservations.stream()
+        return toutes.stream()
                 .filter(res -> String.valueOf(res.getNumPassager()).contains(r)
                         || (res.getNomPassager() != null && res.getNomPassager().toLowerCase().contains(r))
                         || (res.getTelephonePassager() != null && res.getTelephonePassager().toLowerCase().contains(r))

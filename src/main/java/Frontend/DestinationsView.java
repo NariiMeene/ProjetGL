@@ -11,6 +11,7 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Composants;
 import ui.Theme;
+import java.util.List;
 import java.util.stream.Collectors;
 
 public class DestinationsView extends VBox {
@@ -59,8 +60,11 @@ public class DestinationsView extends VBox {
                 btnSuppr.setOnAction(e -> {
                     Destination d = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer la destination " + d.getNomVille() + " ?")) {
-                        destinationLogique.supprimerDestination(d);
-                        rafraichirTableau();
+                        if (destinationLogique.supprimerDestination(d)) {
+                            rafraichirTableau();
+                        } else {
+                            afficherErreur("Impossible de supprimer cette destination (elle est probablement utilisée par un voyage).");
+                        }
                     }
                 });
             }
@@ -72,8 +76,8 @@ public class DestinationsView extends VBox {
             }
         });
 
-        tableDestinations.getColumns().addAll(colCode, colNomVille, colAction);
-        tableDestinations.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        tableDestinations.getColumns().setAll(List.of(colCode, colNomVille, colAction));
+        tableDestinations.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
     }
 
     private HBox creerBarreAjout() {
@@ -84,9 +88,15 @@ public class DestinationsView extends VBox {
         MFXButton btnAjouter = new MFXButton("+ Ajouter Destination");
         btnAjouter.setStyle(Theme.BTN_PRIMAIRE);
         btnAjouter.setOnAction(e -> {
+            if (villeField.getText() == null || villeField.getText().trim().isEmpty()) {
+                afficherErreur("Veuillez saisir le nom d'une ville.");
+                return;
+            }
             if (destinationLogique.ajouterDestination(villeField.getText())) {
                 rafraichirTableau();
                 villeField.clear();
+            } else {
+                afficherErreur("Cette ville existe déjà ou l'ajout en base a échoué.");
             }
         });
 
@@ -108,5 +118,13 @@ public class DestinationsView extends VBox {
                     .collect(Collectors.toList());
             tableDestinations.setItems(FXCollections.observableArrayList(filtrees));
         }
+    }
+
+    private void afficherErreur(String message) {
+        Alert alert = new Alert(Alert.AlertType.ERROR);
+        alert.setTitle("Erreur");
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
     }
 }
