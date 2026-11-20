@@ -34,12 +34,18 @@
             <artifactId>materialfx</artifactId>
             <version>11.17.0</version>
         </dependency>
+
+        <!-- MySQL -->
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>26.7.0</version>
+        </dependency>
     </dependencies>
 
     <build>
         <plugins>
             <plugin>
-
                 <groupId>org.openjfx</groupId>
                 <artifactId>javafx-maven-plugin</artifactId>
                 <version>0.0.8</version>
