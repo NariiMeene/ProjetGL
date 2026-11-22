@@ -167,11 +167,12 @@ public class ReservationsView extends VBox {
                 btnAnnuler.setOnAction(e -> {
                     Reservation r = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment annuler l'inscription de " + r.getNomPassager() + " sur le voyage #" + r.getCodeVoyage() + " ?")) {
-                        if (reservationLogique.annulerReservation(r)) {
+                        String erreur = reservationLogique.annulerReservation(r);
+                        if (erreur == null) {
                             rafraichirTableau();
                             rafraichirComboVoyages();
                         } else {
-                            afficherErreur("Impossible d'annuler cette réservation en base de données.");
+                            afficherErreur(erreur);
                         }
                     }
                 });

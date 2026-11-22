@@ -1,8 +1,12 @@
 package Logique;
 
 import DAO.PassagerDAO;
+import DAO.ReservationDAO;
 import Modeles.Passager;
+import Modeles.Voyage;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -10,6 +14,7 @@ import java.util.stream.Collectors;
 public class PassagerLogique {
 
     private final PassagerDAO passagerDAO = new PassagerDAO();
+    private final ReservationDAO reservationDAO = new ReservationDAO();
 
     public List<Passager> getTousLesPassagers() {
         try {
@@ -20,34 +25,70 @@ public class PassagerLogique {
         }
     }
 
-    public boolean ajouterPassager(String nom, String prenom, String adresse, String telephone) {
+    // Ajoute un passager (retourne null si succès, sinon le message d'erreur)
+    public String ajouterPassager(String nom, String prenom, String adresse, String telephone) {
+        if (!AuthentificationLogique.estConnecte()) return "Accès refusé : vous devez être connecté.";
         if (nom == null || nom.trim().isEmpty() || prenom == null || prenom.trim().isEmpty()) {
-            return false;
+            return "Veuillez renseigner au moins le nom et le prénom du passager.";
         }
+        String tel = telephone != null ? telephone.trim() : "";
+
+        // Règle métier : pas de doublon (même nom, même prénom et même téléphone)
+        for (Passager p : getTousLesPassagers()) {
+            if (p.getNom() != null && p.getNom().trim().equalsIgnoreCase(nom.trim())
+                    && p.getPrenom() != null && p.getPrenom().trim().equalsIgnoreCase(prenom.trim())
+                    && (p.getTelephone() != null ? p.getTelephone().trim() : "").equals(tel)) {
+                return "Ce passager existe déjà (n° " + p.getNum() + ") : "
+                        + p.getNom() + " " + p.getPrenom() + ".";
+            }
+        }
+
         try {
             Passager nouveau = new Passager(
                     0,
                     nom.trim(),
                     prenom.trim(),
                     adresse != null ? adresse.trim() : "",
-                    telephone != null ? telephone.trim() : ""
+                    tel
             );
-            return passagerDAO.ajouter(nouveau) != -1;
+            if (passagerDAO.ajouter(nouveau) == -1) {
+                return "Erreur lors de l'enregistrement du passager en base de données.";
+            }
+            return null; // Succès
         } catch (SQLException e) {
             e.printStackTrace();
-            return false;
+            return "Erreur lors de l'enregistrement du passager en base de données.";
         }
     }
 
-    public boolean supprimerPassager(Passager passager) {
-        if (passager == null) return false;
+    // Supprime un passager (retourne null si succès, sinon le message d'erreur)
+    public String supprimerPassager(Passager passager) {
+        if (!AuthentificationLogique.estConnecte()) return "Accès refusé : vous devez être connecté.";
+        if (passager == null) return "Aucun passager sélectionné.";
         try {
+            // Règle métier : on ne supprime pas un passager qui a des réservations sur des voyages à venir
+            long aVenir = reservationDAO.lister().stream()
+                    .filter(r -> r.getNumPassager() == passager.getNum() && !voyageEstParti(r.getVoyage()))
+                    .count();
+            if (aVenir > 0) {
+                return "Impossible de supprimer ce passager : il a " + aVenir
+                        + " réservation(s) sur des voyages à venir. Annulez-les d'abord.";
+            }
             passagerDAO.supprimer(passager.getNum());
-            return true;
+            return null; // Succès
         } catch (SQLException e) {
             e.printStackTrace();
-            return false;
+            return "Impossible de supprimer ce passager en base de données.";
         }
+    }
+
+    // Vrai si la date + heure de départ du voyage sont déjà passées
+    private boolean voyageEstParti(Voyage v) {
+        if (v == null || v.getDatedepart() == null) return false;
+        LocalTime heure = v.getHeuredepart() != null
+                ? v.getHeuredepart().toLocalTime()
+                : LocalTime.of(8, 0);
+        return LocalDateTime.of(v.getDatedepart().toLocalDate(), heure).isBefore(LocalDateTime.now());
     }
 
     public List<Passager> rechercherPassagers(String requete) {

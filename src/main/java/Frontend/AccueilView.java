@@ -121,7 +121,7 @@ public class AccueilView extends VBox {
         TableColumn<Voyage, Date> colDate = new TableColumn<>("Date de départ");
         colDate.setCellValueFactory(new PropertyValueFactory<>("datedepart"));
 
-        TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (h)");
+        TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (jours)");
         colDuree.setCellValueFactory(new PropertyValueFactory<>("duree"));
 
         TableColumn<Voyage, Double> colPrix = new TableColumn<>("Prix (DA)");

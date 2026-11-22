@@ -68,10 +68,11 @@ public class PassagersView extends VBox {
                 btnSuppr.setOnAction(e -> {
                     Passager p = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le passager " + p.getNom() + " " + p.getPrenom() + " ?")) {
-                        if (passagerLogique.supprimerPassager(p)) {
+                        String erreur = passagerLogique.supprimerPassager(p);
+                        if (erreur == null) {
                             rafraichirTableau();
                         } else {
-                            afficherErreur("Impossible de supprimer ce passager en base de données.");
+                            afficherErreur(erreur);
                         }
                     }
                 });
@@ -101,16 +102,17 @@ public class PassagersView extends VBox {
                 afficherErreur("Veuillez renseigner au moins le nom et le prénom du passager.");
                 return;
             }
-            if (passagerLogique.ajouterPassager(
+            String erreur = passagerLogique.ajouterPassager(
                     nomField.getText().trim(),
                     prenomField.getText().trim(),
                     adresseField.getText().trim(),
                     telField.getText().trim()
-            )) {
+            );
+            if (erreur == null) {
                 rafraichirTableau();
                 nomField.clear(); prenomField.clear(); adresseField.clear(); telField.clear();
             } else {
-                afficherErreur("Erreur lors de l'enregistrement du passager en base de données.");
+                afficherErreur(erreur);
             }
         });
 

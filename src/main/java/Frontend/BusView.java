@@ -70,20 +70,22 @@ public class BusView extends VBox {
             {
                 btnEtat.setOnAction(e -> {
                     Bus b = getTableView().getItems().get(getIndex());
-                    if (busLogique.basculerEtat(b)) {
+                    String erreur = busLogique.basculerEtat(b);
+                    if (erreur == null) {
                         rafraichirTableau();
                     } else {
-                        afficherErreur("Impossible de modifier l'état du bus en base de données.");
+                        afficherErreur(erreur);
                     }
                 });
 
                 btnSuppr.setOnAction(e -> {
                     Bus b = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le bus " + b.getMatricule() + " ?")) {
-                        if (busLogique.supprimerBus(b)) {
+                        String erreur = busLogique.supprimerBus(b);
+                        if (erreur == null) {
                             rafraichirTableau();
                         } else {
-                            afficherErreur("Impossible de supprimer ce bus (il est probablement déjà affecté à un voyage).");
+                            afficherErreur(erreur);
                         }
                     }
                 });

@@ -1,5 +1,6 @@
 package Logique;
 
+import DAO.ReservationDAO;
 import DAO.VoyageDAO;
 import Modeles.Destination;
 import Modeles.Voyage;
@@ -20,6 +21,8 @@ import java.util.stream.Collectors;
 public class VoyageLogique {
 
     private final VoyageDAO voyageDAO = new VoyageDAO();
+    private final ReservationDAO reservationDAO = new ReservationDAO();
+    private final BusLogique busLogique = new BusLogique();
 
     public List<Voyage> getTousLesVoyages() {
         try {
@@ -54,14 +57,14 @@ public class VoyageLogique {
             return false;
         }
         LocalDateTime debutNouv = LocalDateTime.of(dateDepart, heureDepart);
-        LocalDateTime finNouv = debutNouv.plusHours(duree);
+        LocalDateTime finNouv = debutNouv.plusDays(duree);
 
         for (Voyage v : getTousLesVoyages()) {
             if (v.getMatricule() != null && v.getMatricule().equalsIgnoreCase(matricule.trim()) && v.getDatedepart() != null) {
                 LocalDate dateEx = v.getDatedepart().toLocalDate();
                 LocalTime heureEx = v.getHeuredepart() != null ? v.getHeuredepart().toLocalTime() : LocalTime.of(8, 0);
                 LocalDateTime debutEx = LocalDateTime.of(dateEx, heureEx);
-                LocalDateTime finEx = debutEx.plusHours(v.getDuree());
+                LocalDateTime finEx = debutEx.plusDays(v.getDuree());
 
                 boolean chevauchement = debutNouv.isBefore(finEx) && finNouv.isAfter(debutEx);
                 if (debutNouv.equals(debutEx) || chevauchement) {
@@ -92,6 +95,18 @@ public class VoyageLogique {
         if (!estGerant() || dateDepart == null || heureDepart == null || duree <= 0 || prix < 0
                 || matricule == null || matricule.trim().isEmpty()
                 || destinations == null || destinations.isEmpty()) {
+            return false;
+        }
+        // Règle métier : un bus en maintenance ne peut pas recevoir un nouveau voyage
+        boolean busEnService = busLogique.getTousLesBus().stream()
+                .anyMatch(b -> b.getMatricule() != null
+                        && b.getMatricule().equalsIgnoreCase(matricule.trim())
+                        && "En service".equalsIgnoreCase(b.getEtat()));
+        if (!busEnService) {
+            return false;
+        }
+        // Règle métier : pas de voyage dans le passé
+        if (LocalDateTime.of(dateDepart, heureDepart).isBefore(LocalDateTime.now())) {
             return false;
         }
         if (!estBusDisponible(matricule, dateDepart, heureDepart, duree)) {
@@ -153,16 +168,48 @@ public class VoyageLogique {
         }
     }
 
-    public boolean supprimerVoyage(Voyage voyage) {
-        if (!estGerant() || voyage == null) {
-            return false;
-        }
+    // Nombre de réservations d'un voyage
+    public int compterReservations(int codeVoyage) {
         try {
-            voyageDAO.supprimer(voyage.getCodevoyage());
-            return true;
+            return reservationDAO.listerParVoyage(codeVoyage).size();
         } catch (SQLException e) {
             e.printStackTrace();
-            return false;
+            return 0;
+        }
+    }
+
+    // Vrai si la date + heure de départ du voyage sont déjà passées
+    public boolean voyageEstParti(Voyage v) {
+        if (v == null || v.getDatedepart() == null) return false;
+        LocalTime heure = v.getHeuredepart() != null
+                ? v.getHeuredepart().toLocalTime()
+                : LocalTime.of(8, 0);
+        return LocalDateTime.of(v.getDatedepart().toLocalDate(), heure).isBefore(LocalDateTime.now());
+    }
+
+    // Supprime un voyage (retourne null si succès, sinon le message d'erreur).
+    // Voyage à venir avec réservations : justification obligatoire.
+    // Voyage déjà parti : pas de justification (l'avertissement est fait par l'écran).
+    // Dans tous les cas, les réservations du voyage sont supprimées avec lui.
+    public String supprimerVoyage(Voyage voyage, String justification) {
+        if (!estGerant()) {
+            return "Seul l'administrateur peut supprimer un voyage.";
+        }
+        if (voyage == null) {
+            return "Aucun voyage sélectionné.";
+        }
+        try {
+            int nbReservations = reservationDAO.listerParVoyage(voyage.getCodevoyage()).size();
+            if (nbReservations > 0 && !voyageEstParti(voyage)
+                    && (justification == null || justification.trim().length() < 5)) {
+                return "Ce voyage a " + nbReservations + " réservation(s) : une justification "
+                        + "(5 caractères minimum) est obligatoire pour le supprimer.";
+            }
+            voyageDAO.supprimer(voyage.getCodevoyage());
+            return null; // Succès
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "Impossible de supprimer ce voyage en base de données.";
         }
     }
 

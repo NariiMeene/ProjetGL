@@ -60,10 +60,11 @@ public class DestinationsView extends VBox {
                 btnSuppr.setOnAction(e -> {
                     Destination d = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer la destination " + d.getNomVille() + " ?")) {
-                        if (destinationLogique.supprimerDestination(d)) {
+                        String erreur = destinationLogique.supprimerDestination(d);
+                        if (erreur == null) {
                             rafraichirTableau();
                         } else {
-                            afficherErreur("Impossible de supprimer cette destination (elle est probablement utilisée par un voyage).");
+                            afficherErreur(erreur);
                         }
                     }
                 });

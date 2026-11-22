@@ -23,11 +23,13 @@ import ui.Theme;
 import java.sql.Date;
 import java.sql.Time;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 public class VoyageView extends VBox {
@@ -81,7 +83,7 @@ public class VoyageView extends VBox {
         TableColumn<Voyage, Time> colHeure = new TableColumn<>("Heure");
         colHeure.setCellValueFactory(new PropertyValueFactory<>("heuredepart"));
 
-        TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (h)");
+        TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (jours)");
         colDuree.setCellValueFactory(new PropertyValueFactory<>("duree"));
 
         TableColumn<Voyage, Double> colPrix = new TableColumn<>("Prix (DA)");
@@ -105,12 +107,35 @@ public class VoyageView extends VBox {
                 {
                     btnSuppr.setOnAction(e -> {
                         Voyage v = getTableView().getItems().get(getIndex());
-                        if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage #" + v.getCodevoyage() + " ?")) {
-                            if (voyageLogique.supprimerVoyage(v)) {
-                                rafraichirTableau();
-                            } else {
-                                afficherErreur(Alert.AlertType.ERROR, "Erreur", "Impossible de supprimer ce voyage en base de données.");
+                        int nbReservations = voyageLogique.compterReservations(v.getCodevoyage());
+                        String justification = null;
+                        if (nbReservations > 0 && voyageLogique.voyageEstParti(v)) {
+                            // Voyage déjà parti avec réservations : avertissement seul, sans justification
+                            if (!Composants.confirmerAction("Voyage déjà parti",
+                                    "Le voyage #" + v.getCodevoyage() + " est déjà parti et a " + nbReservations
+                                    + " réservation(s) (historique).\nLa suppression effacera aussi toutes ces réservations. Continuer ?")) {
+                                return;
                             }
+                        } else if (nbReservations > 0) {
+                            // Voyage à venir avec réservations : avertissement + justification obligatoire
+                            TextInputDialog dialogue = new TextInputDialog();
+                            dialogue.setTitle("Voyage avec réservations");
+                            dialogue.setHeaderText("Le voyage #" + v.getCodevoyage() + " a " + nbReservations
+                                    + " réservation(s). Elles seront toutes supprimées.");
+                            dialogue.setContentText("Justification :");
+                            Optional<String> reponse = dialogue.showAndWait();
+                            if (reponse.isEmpty()) {
+                                return; // Annulé
+                            }
+                            justification = reponse.get();
+                        } else if (!Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage #" + v.getCodevoyage() + " ?")) {
+                            return;
+                        }
+                        String erreur = voyageLogique.supprimerVoyage(v, justification);
+                        if (erreur == null) {
+                            rafraichirTableau();
+                        } else {
+                            afficherErreur(Alert.AlertType.ERROR, "Erreur", erreur);
                         }
                     });
                 }
@@ -144,7 +169,7 @@ public class VoyageView extends VBox {
         heureField.setPrefWidth(115);
 
         TextField dureeField = new TextField();
-        dureeField.setPromptText("Durée (h)");
+        dureeField.setPromptText("Durée (jours)");
         dureeField.setPrefWidth(85);
 
         TextField prixField = new TextField();
@@ -172,6 +197,12 @@ public class VoyageView extends VBox {
 
                 if (destSelectionnee == null || date == null || duree <= 0 || prix < 0 || busSelectionne == null) {
                     afficherErreur(Alert.AlertType.WARNING, "Champs invalides", "Veuillez remplir correctement tous les champs du voyage.");
+                    return;
+                }
+
+                if (LocalDateTime.of(date, heure).isBefore(LocalDateTime.now())) {
+                    afficherErreur(Alert.AlertType.WARNING, "Date invalide",
+                            "La date et l'heure de départ sont déjà passées : impossible de créer ce voyage.");
                     return;
                 }
 

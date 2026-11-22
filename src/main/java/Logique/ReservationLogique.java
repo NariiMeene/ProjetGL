@@ -34,6 +34,11 @@ public class ReservationLogique {
         }
 
         try {
+            // 0. Règle métier : on ne peut pas réserver un voyage déjà parti
+            if (voyageEstParti(voyage)) {
+                return "Ce voyage est déjà parti : la réservation est impossible.";
+            }
+
             // 1. Contrainte PRIMARY KEY (num, codevoyage) : pas de doublon
             if (reservationDAO.existe(passager.getNum(), voyage.getCodevoyage())) {
                 return "Ce passager est déjà inscrit sur le voyage #" + voyage.getCodevoyage() + ".";
@@ -63,6 +68,15 @@ public class ReservationLogique {
         }
     }
 
+    // Vrai si la date + heure de départ du voyage sont déjà passées
+    private boolean voyageEstParti(Voyage v) {
+        if (v == null || v.getDatedepart() == null) return false;
+        LocalTime heure = v.getHeuredepart() != null
+                ? v.getHeuredepart().toLocalTime()
+                : LocalTime.of(8, 0);
+        return LocalDateTime.of(v.getDatedepart().toLocalDate(), heure).isBefore(LocalDateTime.now());
+    }
+
     private String verifierConflitHoraire(Passager passager, Voyage nouveauVoyage, List<Reservation> existantes) {
         if (nouveauVoyage.getDatedepart() == null) {
             return null;
@@ -73,7 +87,7 @@ public class ReservationLogique {
                 ? nouveauVoyage.getHeuredepart().toLocalTime()
                 : LocalTime.of(8, 0);
         LocalDateTime debutNouv = LocalDateTime.of(dateNouv, heureDebutNouv);
-        LocalDateTime finNouv = debutNouv.plusHours(nouveauVoyage.getDuree());
+        LocalDateTime finNouv = debutNouv.plusDays(nouveauVoyage.getDuree());
 
         for (Reservation r : existantes) {
             if (r.getNumPassager() == passager.getNum()) {
@@ -84,13 +98,13 @@ public class ReservationLogique {
                             ? vExistant.getHeuredepart().toLocalTime()
                             : LocalTime.of(8, 0);
                     LocalDateTime debutEx = LocalDateTime.of(dateEx, heureDebutEx);
-                    LocalDateTime finEx = debutEx.plusHours(vExistant.getDuree());
+                    LocalDateTime finEx = debutEx.plusDays(vExistant.getDuree());
 
                     boolean chevauchement = debutNouv.isBefore(finEx) && finNouv.isAfter(debutEx);
                     if (debutNouv.equals(debutEx) || chevauchement) {
                         return "Conflit horaire : ce passager a déjà réservé le voyage #" + vExistant.getCodevoyage()
                                 + " le " + dateEx + " à " + heureDebutEx
-                                + " (durée " + vExistant.getDuree() + "h).";
+                                + " (durée " + vExistant.getDuree() + " jour(s)).";
                     }
                 }
             }
@@ -98,19 +112,25 @@ public class ReservationLogique {
         return null;
     }
 
-    // Annuler une réservation en base et décrémenter le nombre d'inscrits du voyage
-    public boolean annulerReservation(Reservation reservation) {
-        if (reservation == null) return false;
+    // Annuler une réservation (retourne null si succès, sinon le message d'erreur)
+    public String annulerReservation(Reservation reservation) {
+        if (reservation == null) return "Aucune réservation sélectionnée.";
+
+        // Règle métier : on ne peut pas annuler la réservation d'un voyage déjà parti
+        if (voyageEstParti(reservation.getVoyage())) {
+            return "Ce voyage est déjà parti : la réservation ne peut plus être annulée.";
+        }
+
         try {
             reservationDAO.supprimer(reservation.getNumPassager(), reservation.getCodeVoyage());
             Voyage v = reservation.getVoyage();
             if (v != null && v.getNbpersonneInscrite() > 0) {
                 v.setNbpersonneInscrite(v.getNbpersonneInscrite() - 1);
             }
-            return true;
+            return null; // Succès
         } catch (SQLException e) {
             e.printStackTrace();
-            return false;
+            return "Impossible d'annuler cette réservation en base de données.";
         }
     }
 

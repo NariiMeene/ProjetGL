@@ -122,5 +122,13 @@ public class AuthentificationLogique {
     private boolean estGerant() {
         return utilisateurConnecte != null && "ADMIN".equalsIgnoreCase(utilisateurConnecte.getRole());
     }
-}
 
+    // Utilisables par les autres classes de logique pour vérifier les droits
+    public static boolean estConnecte() {
+        return utilisateurConnecte != null;
+    }
+
+    public static boolean estAdminConnecte() {
+        return utilisateurConnecte != null && "ADMIN".equalsIgnoreCase(utilisateurConnecte.getRole());
+    }
+}
