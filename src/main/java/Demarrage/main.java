@@ -1,11 +1,8 @@
 package Demarrage;
 
-import Frontend.AccueilView;
 import Frontend.AuthentificationView;
-import Frontend.CadreView;
 import atlantafx.base.theme.PrimerDark;
 import javafx.application.Application;
-import javafx.scene.Scene;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 

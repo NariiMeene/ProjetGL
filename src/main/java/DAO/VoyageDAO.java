@@ -2,7 +2,6 @@ package DAO;
 
 import Modeles.Bus;
 import Modeles.Destination;
-import Modeles.Passager;
 import Modeles.Voyage;
 import util.ConnexionDB;
 
