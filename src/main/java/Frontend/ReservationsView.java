@@ -16,7 +16,7 @@ import javafx.scene.layout.*;
 import javafx.util.StringConverter;
 import ui.Composants;
 import ui.Theme;
-import java.sql.Date;
+import java.time.LocalDate;
 import java.util.List;
 
 public class ReservationsView extends VBox {
@@ -111,7 +111,7 @@ public class ReservationsView extends VBox {
             @Override
             public String toString(Voyage v) {
                 if (v == null) return "";
-                return "Voyage #" + v.getCodevoyage() + " | Départ : " + v.getDatedepart()
+                return "Voyage #" + v.getCodevoyage() + " | Départ : " + v.getDateDepart()
                         + " | Bus : " + v.getMatricule() + " (" + v.getNbpersonneInscrite() + " inscrits - " + v.getPrix() + " DA)";
             }
 
@@ -150,7 +150,7 @@ public class ReservationsView extends VBox {
         TableColumn<Reservation, Integer> colCodeVoyage = new TableColumn<>("Code Voyage");
         colCodeVoyage.setCellValueFactory(new PropertyValueFactory<>("codeVoyage"));
 
-        TableColumn<Reservation, Date> colDate = new TableColumn<>("Date de départ");
+        TableColumn<Reservation, LocalDate> colDate = new TableColumn<>("Date de départ");
         colDate.setCellValueFactory(new PropertyValueFactory<>("dateDepart"));
 
         TableColumn<Reservation, String> colBus = new TableColumn<>("Bus (Matricule)");

@@ -6,9 +6,6 @@ import Modeles.Passager;
 import Modeles.Reservation;
 import Modeles.Voyage;
 import java.sql.SQLException;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -35,7 +32,7 @@ public class ReservationLogique {
 
         try {
             // 0. Règle métier : on ne peut pas réserver un voyage déjà parti
-            if (voyageEstParti(voyage)) {
+            if (voyage.estParti()) {
                 return "Ce voyage est déjà parti : la réservation est impossible.";
             }
 
@@ -68,45 +65,15 @@ public class ReservationLogique {
         }
     }
 
-    // Vrai si la date + heure de départ du voyage sont déjà passées
-    private boolean voyageEstParti(Voyage v) {
-        if (v == null || v.getDatedepart() == null) return false;
-        LocalTime heure = v.getHeuredepart() != null
-                ? v.getHeuredepart().toLocalTime()
-                : LocalTime.of(8, 0);
-        return LocalDateTime.of(v.getDatedepart().toLocalDate(), heure).isBefore(LocalDateTime.now());
-    }
-
+    // Retourne un message d'erreur si le passager a déjà un voyage sur un créneau qui chevauche, sinon null
     private String verifierConflitHoraire(Passager passager, Voyage nouveauVoyage, List<Reservation> existantes) {
-        if (nouveauVoyage.getDatedepart() == null) {
-            return null;
-        }
-
-        LocalDate dateNouv = nouveauVoyage.getDatedepart().toLocalDate();
-        LocalTime heureDebutNouv = nouveauVoyage.getHeuredepart() != null
-                ? nouveauVoyage.getHeuredepart().toLocalTime()
-                : LocalTime.of(8, 0);
-        LocalDateTime debutNouv = LocalDateTime.of(dateNouv, heureDebutNouv);
-        LocalDateTime finNouv = debutNouv.plusDays(nouveauVoyage.getDuree());
-
         for (Reservation r : existantes) {
-            if (r.getNumPassager() == passager.getNum()) {
-                Voyage vExistant = r.getVoyage();
-                if (vExistant != null && vExistant.getDatedepart() != null) {
-                    LocalDate dateEx = vExistant.getDatedepart().toLocalDate();
-                    LocalTime heureDebutEx = vExistant.getHeuredepart() != null
-                            ? vExistant.getHeuredepart().toLocalTime()
-                            : LocalTime.of(8, 0);
-                    LocalDateTime debutEx = LocalDateTime.of(dateEx, heureDebutEx);
-                    LocalDateTime finEx = debutEx.plusDays(vExistant.getDuree());
-
-                    boolean chevauchement = debutNouv.isBefore(finEx) && finNouv.isAfter(debutEx);
-                    if (debutNouv.equals(debutEx) || chevauchement) {
-                        return "Conflit horaire : ce passager a déjà réservé le voyage #" + vExistant.getCodevoyage()
-                                + " le " + dateEx + " à " + heureDebutEx
-                                + " (durée " + vExistant.getDuree() + " jour(s)).";
-                    }
-                }
+            if (r.getNumPassager() != passager.getNum()) continue;
+            Voyage vExistant = r.getVoyage();
+            if (nouveauVoyage.chevauche(vExistant)) {
+                return "Conflit horaire : ce passager a déjà réservé le voyage #" + vExistant.getCodevoyage()
+                        + " le " + vExistant.getDateDepart() + " à " + vExistant.getDebut().toLocalTime()
+                        + " (durée " + vExistant.getDuree() + " jour(s)).";
             }
         }
         return null;
@@ -117,7 +84,7 @@ public class ReservationLogique {
         if (reservation == null) return "Aucune réservation sélectionnée.";
 
         // Règle métier : on ne peut pas annuler la réservation d'un voyage déjà parti
-        if (voyageEstParti(reservation.getVoyage())) {
+        if (reservation.getVoyage() != null && reservation.getVoyage().estParti()) {
             return "Ce voyage est déjà parti : la réservation ne peut plus être annulée.";
         }
 

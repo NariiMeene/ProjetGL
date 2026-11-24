@@ -3,11 +3,8 @@ package Logique;
 import DAO.VoyageDAO;
 import DAO.busDAO;
 import Modeles.Bus;
-import Modeles.Voyage;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,7 +55,7 @@ public class BusLogique {
                 long nbAVenir = voyageDAO.lister().stream()
                         .filter(v -> v.getMatricule() != null
                                 && v.getMatricule().equalsIgnoreCase(bus.getMatricule())
-                                && !voyageEstParti(v))
+                                && !v.estParti())
                         .count();
                 if (nbAVenir > 0) {
                     return "Impossible de mettre le bus " + bus.getMatricule()
@@ -79,15 +76,6 @@ public class BusLogique {
             e.printStackTrace();
             return "Impossible de modifier l'état du bus en base de données.";
         }
-    }
-
-    // Vrai si la date + heure de départ du voyage sont déjà passées
-    private boolean voyageEstParti(Voyage v) {
-        if (v == null || v.getDatedepart() == null) return false;
-        LocalTime heure = v.getHeuredepart() != null
-                ? v.getHeuredepart().toLocalTime()
-                : LocalTime.of(8, 0);
-        return LocalDateTime.of(v.getDatedepart().toLocalDate(), heure).isBefore(LocalDateTime.now());
     }
 
     // Supprime un bus (retourne null si succès, sinon le message d'erreur)

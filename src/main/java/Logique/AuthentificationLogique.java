@@ -17,6 +17,10 @@ public class AuthentificationLogique {
     private static final String ADMIN_LOGIN = "admin";
     private static final String ADMIN_PASS = "admin";
 
+    // Rôles possibles
+    public static final String ROLE_ADMIN = "ADMIN";
+    public static final String ROLE_AGENT = "AGENT";
+
     // Garde en mémoire l'utilisateur actuellement connecté dans toute l'application
     public static Utilisateur utilisateurConnecte = null;
 
@@ -42,7 +46,7 @@ public class AuthentificationLogique {
 
             // 1. Vérification du compte ADMIN unique (en dur, pas en BDD)
             if (ADMIN_LOGIN.equalsIgnoreCase(user) && ADMIN_PASS.equals(pass)) {
-                utilisateurConnecte = new Utilisateur(0, ADMIN_LOGIN, ADMIN_PASS, "ADMIN");
+                utilisateurConnecte = new Utilisateur(0, ADMIN_LOGIN, ADMIN_PASS, ROLE_ADMIN);
                 statusLabel.setVisible(false);
                 onSucces.run();
                 return;
@@ -79,7 +83,7 @@ public class AuthentificationLogique {
     }
 
     public String ajouterUtilisateur(String identifiant, String motDePasse) {
-        if (!estGerant()) {
+        if (!estAdminConnecte()) {
             return "Accès refusé.";
         }
         if (identifiant == null || identifiant.trim().isEmpty() || motDePasse == null || motDePasse.isEmpty()) {
@@ -95,7 +99,7 @@ public class AuthentificationLogique {
                     return "Cet identifiant existe déjà.";
                 }
             }
-            Utilisateur nouvelAgent = new Utilisateur(0, loginPropre, motDePasse, "AGENT");
+            Utilisateur nouvelAgent = new Utilisateur(0, loginPropre, motDePasse, ROLE_AGENT);
             return utilisateurDAO.ajouter(nouvelAgent) != -1 ? null : "Erreur lors de la création du compte.";
         } catch (SQLException e) {
             e.printStackTrace();
@@ -104,10 +108,10 @@ public class AuthentificationLogique {
     }
 
     public String supprimerUtilisateur(Utilisateur cible) {
-        if (!estGerant() || cible == null) {
+        if (!estAdminConnecte() || cible == null) {
             return "Accès refusé.";
         }
-        if ("ADMIN".equalsIgnoreCase(cible.getRole())) {
+        if (ROLE_ADMIN.equalsIgnoreCase(cible.getRole())) {
             return "Le compte administrateur unique ne peut pas être supprimé.";
         }
         try {
@@ -119,16 +123,12 @@ public class AuthentificationLogique {
         }
     }
 
-    private boolean estGerant() {
-        return utilisateurConnecte != null && "ADMIN".equalsIgnoreCase(utilisateurConnecte.getRole());
-    }
-
     // Utilisables par les autres classes de logique pour vérifier les droits
     public static boolean estConnecte() {
         return utilisateurConnecte != null;
     }
 
     public static boolean estAdminConnecte() {
-        return utilisateurConnecte != null && "ADMIN".equalsIgnoreCase(utilisateurConnecte.getRole());
+        return utilisateurConnecte != null && ROLE_ADMIN.equalsIgnoreCase(utilisateurConnecte.getRole());
     }
 }

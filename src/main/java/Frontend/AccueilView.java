@@ -11,7 +11,7 @@ import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import ui.Theme;
 
-import java.sql.Date;
+import java.time.LocalDate;
 import java.util.List;
 
 public class AccueilView extends VBox {
@@ -26,7 +26,7 @@ public class AccueilView extends VBox {
         setPadding(new Insets(24));
 
         Utilisateur courant = AuthentificationLogique.utilisateurConnecte;
-        boolean estGerant = courant != null && "ADMIN".equals(courant.getRole());
+        boolean estGerant = AuthentificationLogique.estAdminConnecte();
 
         // 1. En-tête de bienvenue
         Label titre = new Label("Tableau de Bord");
@@ -50,7 +50,7 @@ public class AccueilView extends VBox {
         var busList = busLogique.getTousLesBus();
 
         int totalPlacesDispo = voyages.stream()
-                .mapToInt(v -> v.getBus() != null ? Math.max(0, v.getBus().getNbplaces() - v.getNbpersonneInscrite()) : 0)
+                .mapToInt(v -> Math.max(0, v.calculerPlaceDisponible()))
                 .sum();
         int totalBilletsVendus = reservations.size();
         double chiffreAffaires = reservations.stream().mapToDouble(Reservation::getPrixVoyage).sum();
@@ -80,7 +80,7 @@ public class AccueilView extends VBox {
         titreApercu.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
 
         var voyagesDisponibles = voyages.stream()
-                .filter(v -> v.getBus() != null && v.getNbpersonneInscrite() < v.getBus().getNbplaces())
+                .filter(Voyage::verifierDisponibilite)
                 .toList();
 
         TableView<Voyage> tableApercu = creerTableauApercu(voyagesDisponibles);
@@ -118,8 +118,8 @@ public class AccueilView extends VBox {
         TableColumn<Voyage, Integer> colCode = new TableColumn<>("Code");
         colCode.setCellValueFactory(new PropertyValueFactory<>("codevoyage"));
 
-        TableColumn<Voyage, Date> colDate = new TableColumn<>("Date de départ");
-        colDate.setCellValueFactory(new PropertyValueFactory<>("datedepart"));
+        TableColumn<Voyage, LocalDate> colDate = new TableColumn<>("Date de départ");
+        colDate.setCellValueFactory(new PropertyValueFactory<>("dateDepart"));
 
         TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (jours)");
         colDuree.setCellValueFactory(new PropertyValueFactory<>("duree"));

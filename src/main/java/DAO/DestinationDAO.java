@@ -46,17 +46,6 @@ public class DestinationDAO {
         }
     }
 
-    public Destination trouver(int code) throws SQLException {
-        try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement("SELECT * FROM Destination WHERE code = ?")) {
-            ps.setInt(1, code);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return new Destination(rs.getInt("code"), rs.getString("nomville"));
-            }
-        }
-        return null;
-    }
-
     public List<Destination> lister() throws SQLException {
         List<Destination> liste = new ArrayList<>();
         try (Connection con = ConnexionDB.getConnection();

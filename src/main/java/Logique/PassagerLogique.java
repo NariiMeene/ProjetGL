@@ -3,10 +3,7 @@ package Logique;
 import DAO.PassagerDAO;
 import DAO.ReservationDAO;
 import Modeles.Passager;
-import Modeles.Voyage;
 import java.sql.SQLException;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -68,7 +65,7 @@ public class PassagerLogique {
         try {
             // Règle métier : on ne supprime pas un passager qui a des réservations sur des voyages à venir
             long aVenir = reservationDAO.lister().stream()
-                    .filter(r -> r.getNumPassager() == passager.getNum() && !voyageEstParti(r.getVoyage()))
+                    .filter(r -> r.getNumPassager() == passager.getNum() && (r.getVoyage() == null || !r.getVoyage().estParti()))
                     .count();
             if (aVenir > 0) {
                 return "Impossible de supprimer ce passager : il a " + aVenir
@@ -80,15 +77,6 @@ public class PassagerLogique {
             e.printStackTrace();
             return "Impossible de supprimer ce passager en base de données.";
         }
-    }
-
-    // Vrai si la date + heure de départ du voyage sont déjà passées
-    private boolean voyageEstParti(Voyage v) {
-        if (v == null || v.getDatedepart() == null) return false;
-        LocalTime heure = v.getHeuredepart() != null
-                ? v.getHeuredepart().toLocalTime()
-                : LocalTime.of(8, 0);
-        return LocalDateTime.of(v.getDatedepart().toLocalDate(), heure).isBefore(LocalDateTime.now());
     }
 
     public List<Passager> rechercherPassagers(String requete) {

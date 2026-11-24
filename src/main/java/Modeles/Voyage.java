@@ -1,14 +1,16 @@
 package Modeles;
 
-import java.sql.Date;
-import java.sql.Time;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
 public class Voyage {
+    // Heure de départ utilisée quand elle n'est pas renseignée
+    public static final LocalTime HEURE_DEFAUT = LocalTime.of(8, 0);
+
     private int codevoyage;
     private LocalDate dateDepart;
     private LocalTime heureDepart;
@@ -19,32 +21,14 @@ public class Voyage {
     private Bus bus;
     private List<Destination> destinations = new ArrayList<>();
 
-    public Voyage() {}
-
-    public Voyage(int codevoyage, LocalDate dateDepart, LocalTime heureDepart, int duree, double prix, int nbpersonneInscrite, String matricule) {
+    public Voyage(int codevoyage, LocalDate dateDepart, LocalTime heureDepart, int duree,
+                  double prix, int nbpersonneInscrite, Bus bus) {
         this.codevoyage = codevoyage;
         this.dateDepart = dateDepart;
         this.heureDepart = heureDepart;
         this.duree = duree;
         this.prix = prix;
         this.nbpersonneInscrite = nbpersonneInscrite;
-        this.matricule = matricule;
-    }
-
-    // Constructeur secondaire conservé pour compatibilité si appelé ailleurs
-    public Voyage(int codevoyage, int codeDestination, LocalDate dateDepart, LocalTime heureDepart, int duree, double prix, int nbpersonneInscrite, String matricule) {
-        this(codevoyage, dateDepart, heureDepart, duree, prix, nbpersonneInscrite, matricule);
-    }
-
-    // Constructeur utilisé par VoyageDAO (java.sql.Date, Time, Bus)
-    public Voyage(int codevoyage, Date datedepart, int duree, int nbpersonneInscrite,
-                  Time heuredepart, double prix, Bus bus) {
-        this.codevoyage = codevoyage;
-        this.dateDepart = datedepart != null ? datedepart.toLocalDate() : null;
-        this.heureDepart = heuredepart != null ? heuredepart.toLocalTime() : null;
-        this.duree = duree;
-        this.nbpersonneInscrite = nbpersonneInscrite;
-        this.prix = prix;
         this.bus = bus;
         this.matricule = bus != null ? bus.getMatricule() : null;
     }
@@ -58,22 +42,46 @@ public class Voyage {
         return calculerPlaceDisponible() > 0;
     }
 
+    // --- Règles de dates (source unique pour tout le projet) ---
+
+    // Date + heure de départ (null si la date n'est pas renseignée)
+    public LocalDateTime getDebut() {
+        if (dateDepart == null) return null;
+        return LocalDateTime.of(dateDepart, heureDepart != null ? heureDepart : HEURE_DEFAUT);
+    }
+
+    // Date + heure d'arrivée = départ + durée (en jours)
+    public LocalDateTime getFin() {
+        LocalDateTime debut = getDebut();
+        return debut == null ? null : debut.plusDays(duree);
+    }
+
+    // Vrai si la date + heure de départ sont déjà passées
+    public boolean estParti() {
+        LocalDateTime debut = getDebut();
+        return debut != null && debut.isBefore(LocalDateTime.now());
+    }
+
+    // Vrai si le créneau de ce voyage chevauche celui de l'autre voyage
+    public boolean chevauche(Voyage autre) {
+        if (autre == null || getDebut() == null || autre.getDebut() == null) return false;
+        return creneauxSeChevauchent(getDebut(), getFin(), autre.getDebut(), autre.getFin());
+    }
+
+    // Chevauchement de deux créneaux (débuts identiques = conflit)
+    public static boolean creneauxSeChevauchent(LocalDateTime debut1, LocalDateTime fin1,
+                                                LocalDateTime debut2, LocalDateTime fin2) {
+        return debut1.equals(debut2) || (debut1.isBefore(fin2) && fin1.isAfter(debut2));
+    }
+
     public int getCodevoyage() { return codevoyage; }
     public void setCodevoyage(int codevoyage) { this.codevoyage = codevoyage; }
 
     public LocalDate getDateDepart() { return dateDepart; }
     public void setDateDepart(LocalDate dateDepart) { this.dateDepart = dateDepart; }
 
-    // Getters/Setters java.sql.Date pour VoyageDAO
-    public Date getDatedepart() { return dateDepart != null ? Date.valueOf(dateDepart) : null; }
-    public void setDatedepart(Date datedepart) { this.dateDepart = datedepart != null ? datedepart.toLocalDate() : null; }
-
     public LocalTime getHeureDepart() { return heureDepart; }
     public void setHeureDepart(LocalTime heureDepart) { this.heureDepart = heureDepart; }
-
-    // Getters/Setters java.sql.Time pour VoyageDAO
-    public Time getHeuredepart() { return heureDepart != null ? Time.valueOf(heureDepart) : null; }
-    public void setHeuredepart(Time heuredepart) { this.heureDepart = heuredepart != null ? heuredepart.toLocalTime() : null; }
 
     public int getDuree() { return duree; }
     public void setDuree(int duree) { this.duree = duree; }
@@ -106,12 +114,6 @@ public class Voyage {
 
     public void setDestinations(List<Destination> destinations) {
         this.destinations = destinations != null ? destinations : new ArrayList<>();
-    }
-
-    public void ajouterDestination(Destination destination) {
-        if (destination != null && destinations.stream().noneMatch(d -> d.getCode() == destination.getCode())) {
-            destinations.add(destination);
-        }
     }
 
     public String getCodeDest() {

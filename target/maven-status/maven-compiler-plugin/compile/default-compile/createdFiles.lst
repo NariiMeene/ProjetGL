@@ -38,3 +38,4 @@ Frontend\ReservationsView$1.class
 DAO\VoyageDAO.class
 ui\Composants.class
 Frontend\BusView.class
+util\ConversionDates.class

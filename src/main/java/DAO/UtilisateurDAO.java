@@ -38,7 +38,7 @@ public class UtilisateurDAO {
         try (Connection con = ConnexionDB.getConnection();
              PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, u.getLogin());
-            ps.setString(2, u.getMotdepasse());
+            ps.setString(2, u.getMotDePasse());
             ps.setString(3, u.getRole());
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
@@ -56,7 +56,7 @@ public class UtilisateurDAO {
         try (Connection con = ConnexionDB.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, u.getLogin());
-            ps.setString(2, u.getMotdepasse());
+            ps.setString(2, u.getMotDePasse());
             ps.setString(3, u.getRole());
             ps.setInt(4, u.getId());
             ps.executeUpdate();

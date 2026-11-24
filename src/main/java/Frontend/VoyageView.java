@@ -20,8 +20,6 @@ import javafx.scene.layout.VBox;
 import ui.Composants;
 import ui.Theme;
 
-import java.sql.Date;
-import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -44,9 +42,7 @@ public class VoyageView extends VBox {
         super(18);
         setPadding(new Insets(24));
 
-        boolean estGerant = AuthentificationLogique.utilisateurConnecte != null
-                && ("ADMIN".equalsIgnoreCase(AuthentificationLogique.utilisateurConnecte.getRole())
-                || "gerant".equalsIgnoreCase(AuthentificationLogique.utilisateurConnecte.getRole()));
+        boolean estGerant = AuthentificationLogique.estAdminConnecte();
 
         Label titre = new Label(estGerant ? "Gestion des Voyages" : "Consultation des Voyages");
         titre.setStyle(Theme.TITRE_PAGE);
@@ -77,11 +73,11 @@ public class VoyageView extends VBox {
         TableColumn<Voyage, String> colCodeDest = new TableColumn<>("Code Dest");
         colCodeDest.setCellValueFactory(new PropertyValueFactory<>("codeDest"));
 
-        TableColumn<Voyage, Date> colDate = new TableColumn<>("Date de départ");
-        colDate.setCellValueFactory(new PropertyValueFactory<>("datedepart"));
+        TableColumn<Voyage, LocalDate> colDate = new TableColumn<>("Date de départ");
+        colDate.setCellValueFactory(new PropertyValueFactory<>("dateDepart"));
 
-        TableColumn<Voyage, Time> colHeure = new TableColumn<>("Heure");
-        colHeure.setCellValueFactory(new PropertyValueFactory<>("heuredepart"));
+        TableColumn<Voyage, LocalTime> colHeure = new TableColumn<>("Heure");
+        colHeure.setCellValueFactory(new PropertyValueFactory<>("heureDepart"));
 
         TableColumn<Voyage, Integer> colDuree = new TableColumn<>("Durée (jours)");
         colDuree.setCellValueFactory(new PropertyValueFactory<>("duree"));
@@ -109,7 +105,7 @@ public class VoyageView extends VBox {
                         Voyage v = getTableView().getItems().get(getIndex());
                         int nbReservations = voyageLogique.compterReservations(v.getCodevoyage());
                         String justification = null;
-                        if (nbReservations > 0 && voyageLogique.voyageEstParti(v)) {
+                        if (nbReservations > 0 && v.estParti()) {
                             // Voyage déjà parti avec réservations : avertissement seul, sans justification
                             if (!Composants.confirmerAction("Voyage déjà parti",
                                     "Le voyage #" + v.getCodevoyage() + " est déjà parti et a " + nbReservations

@@ -30,7 +30,7 @@ public class CadreView {
         logo.setStyle(Theme.LOGO_NAV);
         HBox haut = new HBox(logo);
         haut.setPadding(new Insets(14, 24, 14, 24));
-        carte.setTop(creerNavigation(stage));
+        carte.setTop(creerNavigation(stage, "Accueil"));
 
         setContenu(new AccueilView());
 
@@ -43,10 +43,6 @@ public class CadreView {
         return scene;
     }
 
-     private HBox creerNavigation(Stage stage) {
-        return creerNavigation(stage, "Accueil");
-    }
-
     private HBox creerNavigation(Stage stage, String ongletActif) {
         HBox nav = new HBox(6);
         nav.setAlignment(Pos.CENTER_LEFT);
@@ -56,8 +52,7 @@ public class CadreView {
         logo.setStyle(Theme.LOGO_NAV);
         HBox.setMargin(logo, new Insets(20, 120, 0, 0));
 
-        boolean estGerant = Logique.AuthentificationLogique.utilisateurConnecte != null
-                && "ADMIN".equals(Logique.AuthentificationLogique.utilisateurConnecte.getRole());
+        boolean estGerant = Logique.AuthentificationLogique.estAdminConnecte();
 
         var btnAccueil = Composants.boutonNav("Accueil", "Accueil".equals(ongletActif));
         var btnVoyages = Composants.boutonNav("Voyages", "Voyages".equals(ongletActif));

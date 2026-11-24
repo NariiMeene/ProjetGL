@@ -19,7 +19,7 @@ public class Reservation {
     
     // Getters pratiques pour l'affichage direct dans le TableView (jointures)
     public int getNumPassager() {return passager.getNum(); }
-    public String getNomPassager() {return passager.getNom() + " " + passager.getPrenom();}
+    public String getNomPassager() {return passager.getNomComplet();}
     public String getTelephonePassager() {return passager.getTelephone();}
     public int getCodeVoyage() {return voyage.getCodevoyage();}
     public LocalDate getDateDepart() {return voyage.getDateDepart(); }

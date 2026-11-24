@@ -65,18 +65,6 @@ public class PassagerDAO {
         }
     }
 
-    public Passager trouver(int num) throws SQLException {
-        String sql = "SELECT * FROM Passager WHERE num = ?";
-        try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, num);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return creer(rs);
-            }
-        }
-        return null;
-    }
-
     public List<Passager> lister() throws SQLException {
         List<Passager> liste = new ArrayList<>();
         try (Connection con = ConnexionDB.getConnection();

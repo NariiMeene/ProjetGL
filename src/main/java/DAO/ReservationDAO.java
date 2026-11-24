@@ -12,16 +12,13 @@ import Modeles.Passager;
 import Modeles.Reservation;
 import Modeles.Voyage;
 import util.ConnexionDB;
+import util.ConversionDates;
 
 public class ReservationDAO {
 
     /**
      * Ajoute une réservation si le voyage n'est pas complet et que le passager n'est pas déjà inscrit.
      */
-    public void ajouter(Reservation r) throws SQLException {
-        ajouter(r.getNumPassager(), r.getCodeVoyage());
-    }
-
     public void ajouter(int numPassager, int codeVoyage) throws SQLException {
         String sqlCheck = "SELECT v.nbpersonneInscrite, b.nbplaces "
                         + "FROM Voyage v JOIN Bus b ON v.matricule = b.matricule "
@@ -67,10 +64,6 @@ public class ReservationDAO {
     /**
      * Annule une réservation (supprime de Effectuer) et décrémente nbpersonneInscrite du voyage.
      */
-    public void supprimer(Reservation r) throws SQLException {
-        supprimer(r.getNumPassager(), r.getCodeVoyage());
-    }
-
     public void supprimer(int numPassager, int codeVoyage) throws SQLException {
         String sqlDelete = "DELETE FROM Effectuer WHERE num = ? AND codevoyage = ?";
         String sqlUpdateVoyage = "UPDATE Voyage SET nbpersonneInscrite = nbpersonneInscrite - 1 WHERE codevoyage = ? AND nbpersonneInscrite > 0";
@@ -183,11 +176,11 @@ public class ReservationDAO {
         int codeVoyage = rs.getInt("codevoyage");
         Voyage v = new Voyage(
             codeVoyage,
-            rs.getDate("datedepart"),
+            ConversionDates.versLocalDate(rs.getDate("datedepart")),
+            ConversionDates.versLocalTime(rs.getTime("heuredepart")),
             rs.getInt("duree"),
-            rs.getInt("nbpersonneInscrite"),
-            rs.getTime("heuredepart"),
             rs.getDouble("prix"),
+            rs.getInt("nbpersonneInscrite"),
             b
         );
         v.setDestinations(chargerDestinations(con, codeVoyage));

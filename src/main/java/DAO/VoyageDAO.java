@@ -4,6 +4,7 @@ import Modeles.Bus;
 import Modeles.Destination;
 import Modeles.Voyage;
 import util.ConnexionDB;
+import util.ConversionDates;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -32,9 +33,9 @@ public class VoyageDAO {
                 try (PreparedStatement ps = con.prepareStatement(
                         "INSERT INTO Voyage (datedepart, duree, nbpersonneInscrite, heuredepart, prix, matricule) VALUES (?, ?, 0, ?, ?, ?)",
                         Statement.RETURN_GENERATED_KEYS)) {
-                    ps.setDate(1, v.getDatedepart());
+                    ps.setDate(1, ConversionDates.versSql(v.getDateDepart()));
                     ps.setInt(2, v.getDuree());
-                    ps.setTime(3, v.getHeuredepart());
+                    ps.setTime(3, ConversionDates.versSql(v.getHeureDepart()));
                     ps.setDouble(4, v.getPrix());
                     ps.setString(5, v.getMatricule());
                     ps.executeUpdate();
@@ -67,22 +68,12 @@ public class VoyageDAO {
         String sql = "UPDATE Voyage SET datedepart = ?, duree = ?, heuredepart = ?, prix = ?, matricule = ? WHERE codevoyage = ?";
         try (Connection con = ConnexionDB.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setDate(1, v.getDatedepart());
+            ps.setDate(1, ConversionDates.versSql(v.getDateDepart()));
             ps.setInt(2, v.getDuree());
-            ps.setTime(3, v.getHeuredepart());
+            ps.setTime(3, ConversionDates.versSql(v.getHeureDepart()));
             ps.setDouble(4, v.getPrix());
             ps.setString(5, v.getMatricule());
             ps.setInt(6, v.getCodevoyage());
-            ps.executeUpdate();
-        }
-    }
-
-    public void affecterBus(int codevoyage, String matricule) throws SQLException {
-        String sql = "UPDATE Voyage SET matricule = ? WHERE codevoyage = ?";
-        try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setString(1, matricule);
-            ps.setInt(2, codevoyage);
             ps.executeUpdate();
         }
     }
@@ -94,21 +85,6 @@ public class VoyageDAO {
             ps.setInt(1, codevoyage);
             ps.executeUpdate();
         }
-    }
-
-    public Voyage trouver(int codevoyage) throws SQLException {
-        try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement(SELECT_VOYAGE + "WHERE v.codevoyage = ?")) {
-            ps.setInt(1, codevoyage);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    Voyage v = creer(rs);
-                    v.setDestinations(listerDestinations(v.getCodevoyage()));
-                    return v;
-                }
-            }
-        }
-        return null;
     }
 
     public List<Voyage> lister() throws SQLException {
@@ -171,11 +147,11 @@ public class VoyageDAO {
         );
         return new Voyage(
                 rs.getInt("codevoyage"),
-                rs.getDate("datedepart"),
+                ConversionDates.versLocalDate(rs.getDate("datedepart")),
+                ConversionDates.versLocalTime(rs.getTime("heuredepart")),
                 rs.getInt("duree"),
-                rs.getInt("nbpersonneInscrite"),
-                rs.getTime("heuredepart"),
                 rs.getDouble("prix"),
+                rs.getInt("nbpersonneInscrite"),
                 b
         );
     }
