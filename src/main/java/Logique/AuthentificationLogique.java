@@ -2,6 +2,7 @@ package Logique;
 
 import DAO.UtilisateurDAO;
 import Modeles.Utilisateur;
+import util.ChiffrementAES;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -37,9 +38,16 @@ public class AuthentificationLogique {
             return null; // Succès
         }
 
-        // 2. Vérification des comptes AGENT en base de données
+        // 2. Vérification des comptes AGENT en base de données (mot de passe chiffré en AES)
         try {
-            Utilisateur trouve = utilisateurDAO.authentifier(user, pass);
+            String passChiffre = ChiffrementAES.chiffrer(pass);
+            Utilisateur trouve = utilisateurDAO.authentifier(user, passChiffre);
+
+            // Compatibilité si un ancien agent avait été créé en clair avant l'ajout d'AES
+            if (trouve == null) {
+                trouve = utilisateurDAO.authentifier(user, pass);
+            }
+
             if (trouve != null) {
                 utilisateurConnecte = trouve;
                 return null; // Succès
@@ -79,8 +87,41 @@ public class AuthentificationLogique {
                     return "Cet identifiant existe déjà.";
                 }
             }
-            Utilisateur nouvelAgent = new Utilisateur(0, loginPropre, motDePasse, ROLE_AGENT);
+            String passChiffre = ChiffrementAES.chiffrer(motDePasse);
+            Utilisateur nouvelAgent = new Utilisateur(0, loginPropre, passChiffre, ROLE_AGENT);
             return utilisateurDAO.ajouter(nouvelAgent) != -1 ? null : "Erreur lors de la création du compte.";
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "Erreur base de données : " + e.getMessage();
+        }
+    }
+
+    public String modifierUtilisateur(Utilisateur cible, String nouveauLogin, String nouveauMotDePasse) {
+        if (!estAdminConnecte() || cible == null) {
+            return "Accès refusé.";
+        }
+        if (ROLE_ADMIN.equalsIgnoreCase(cible.getRole())) {
+            return "Le compte administrateur unique ne peut pas être modifié.";
+        }
+        if (nouveauLogin == null || nouveauLogin.trim().isEmpty()) {
+            return "Veuillez saisir un identifiant valide.";
+        }
+        String loginPropre = nouveauLogin.trim();
+        if (ADMIN_LOGIN.equalsIgnoreCase(loginPropre)) {
+            return "Cet identifiant est réservé à l'administrateur unique.";
+        }
+        try {
+            for (Utilisateur u : utilisateurDAO.lister()) {
+                if (u.getId() != cible.getId() && u.getLogin().equalsIgnoreCase(loginPropre)) {
+                    return "Cet identifiant existe déjà.";
+                }
+            }
+            cible.setLogin(loginPropre);
+            if (nouveauMotDePasse != null && !nouveauMotDePasse.isEmpty()) {
+                cible.setMotDePasse(ChiffrementAES.chiffrer(nouveauMotDePasse));
+            }
+            utilisateurDAO.modifier(cible);
+            return null;
         } catch (SQLException e) {
             e.printStackTrace();
             return "Erreur base de données : " + e.getMessage();

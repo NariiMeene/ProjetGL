@@ -60,11 +60,18 @@ public class AdministrationView extends VBox {
         TableColumn<Utilisateur, String> colRole = new TableColumn<>("Rôle");
         colRole.setCellValueFactory(new PropertyValueFactory<>("role"));
 
-        TableColumn<Utilisateur, Void> colAction = new TableColumn<>("Action");
+        TableColumn<Utilisateur, Void> colAction = new TableColumn<>("Actions");
         colAction.setCellFactory(param -> new TableCell<>() {
+            private final Button btnModifier = Composants.boutonActionTable("Modifier");
             private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+            private final HBox conteneur = new HBox(8, btnModifier, btnSuppr);
 
             {
+                btnModifier.setOnAction(e -> {
+                    Utilisateur u = getTableView().getItems().get(getIndex());
+                    ouvrirDialogueModification(u);
+                });
+
                 btnSuppr.setOnAction(e -> {
                     Utilisateur u = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer l'agent " + u.getLogin() + " ?")) {
@@ -83,12 +90,51 @@ public class AdministrationView extends VBox {
             @Override
             protected void updateItem(Void item, boolean empty) {
                 super.updateItem(item, empty);
-                setGraphic(empty ? null : btnSuppr);
+                setGraphic(empty ? null : conteneur);
             }
         });
 
         tableUtilisateurs.getColumns().setAll(List.of(colId, colUser, colRole, colAction));
         tableUtilisateurs.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+    }
+
+    private void ouvrirDialogueModification(Utilisateur utilisateur) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Modifier l'agent " + utilisateur.getLogin());
+        dialog.setHeaderText("Modification du compte agent #" + utilisateur.getId());
+
+        ButtonType btnEnregistrer = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(btnEnregistrer, ButtonType.CANCEL);
+
+        TextField loginField = new TextField(utilisateur.getLogin());
+        PasswordField passField = new PasswordField();
+        passField.setPromptText("Laisser vide pour conserver l'actuel");
+
+        GridPane grille = new GridPane();
+        grille.setHgap(10);
+        grille.setVgap(10);
+        grille.setPadding(new Insets(16));
+        grille.addRow(0, new Label("Identifiant :"), loginField);
+        grille.addRow(1, new Label("Nouveau mot de passe :"), passField);
+
+        dialog.getDialogPane().setContent(grille);
+
+        dialog.showAndWait().ifPresent(reponse -> {
+            if (reponse == btnEnregistrer) {
+                String erreur = authLogique.modifierUtilisateur(
+                        utilisateur,
+                        loginField.getText(),
+                        passField.getText()
+                );
+                if (erreur != null) {
+                    messageErreur.setText(erreur);
+                    messageErreur.setVisible(true);
+                } else {
+                    messageErreur.setVisible(false);
+                    rafraichirTableau();
+                }
+            }
+        });
     }
 
     private HBox creerBarreAjout() {
@@ -136,5 +182,6 @@ public class AdministrationView extends VBox {
                     .collect(Collectors.toList());
             tableUtilisateurs.setItems(FXCollections.observableArrayList(filtres));
         }
+        tableUtilisateurs.refresh();
     }
 }

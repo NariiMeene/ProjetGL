@@ -35,7 +35,7 @@ public class BusLogique {
                     return false;
                 }
             }
-            nouveau.setMatricule(matriculePropre); // <-- On nettoie l'objet avant insertion
+            nouveau.setMatricule(matriculePropre);
             busDAO.ajouter(nouveau);
             return true;
         } catch (SQLIntegrityConstraintViolationException e) {
@@ -46,6 +46,27 @@ public class BusLogique {
         }
     }
 
+    // Modifie les informations d'un bus existant (retourne null si succès, sinon le message d'erreur)
+    public String modifierBus(Bus bus) {
+        if (!AuthentificationLogique.estAdminConnecte()) {
+            return "Accès refusé : action réservée à l'administrateur.";
+        }
+        if (bus == null || bus.getMarque() == null || bus.getMarque().trim().isEmpty()
+                || bus.getModele() == null || bus.getModele().trim().isEmpty()
+                || bus.getNbplaces() <= 0) {
+            return "Veuillez renseigner une marque, un modèle et une capacité valide (> 0).";
+        }
+        try {
+            bus.setMarque(bus.getMarque().trim());
+            bus.setModele(bus.getModele().trim());
+            busDAO.modifier(bus);
+            return null;
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return "Impossible de modifier ce bus en base de données.";
+        }
+    }
+
     // Change l'état du bus (retourne null si succès, sinon le message d'erreur)
     public String basculerEtat(Bus bus) {
         if (!AuthentificationLogique.estAdminConnecte()) return "Accès refusé : action réservée à l'administrateur.";
@@ -53,7 +74,6 @@ public class BusLogique {
         String ancienEtat = bus.getEtat();
         boolean versMaintenance = "En service".equals(ancienEtat);
 
-        // Règle métier : un bus ne passe pas en maintenance s'il a des voyages à venir ou en cours
         if (versMaintenance) {
             try {
                 long nbAVenir = voyageDAO.lister().stream()
@@ -74,7 +94,7 @@ public class BusLogique {
         bus.setEtat(versMaintenance ? "Maintenance" : "En service");
         try {
             busDAO.modifier(bus);
-            return null; // Succès
+            return null;
         } catch (SQLException e) {
             bus.setEtat(ancienEtat);
             e.printStackTrace();
@@ -87,8 +107,6 @@ public class BusLogique {
         if (!AuthentificationLogique.estAdminConnecte()) return "Accès refusé : action réservée à l'administrateur.";
         if (bus == null) return "Aucun bus sélectionné.";
         try {
-            // Règle métier : un bus utilisé par un voyage ne peut pas être supprimé
-            // (vérifié ici, sans dépendre des clés étrangères de la base)
             long nbVoyages = voyageDAO.lister().stream()
                     .filter(v -> v.getMatricule() != null
                             && v.getMatricule().equalsIgnoreCase(bus.getMatricule()))
@@ -98,9 +116,8 @@ public class BusLogique {
                         + " : il est affecté à " + nbVoyages + " voyage(s).";
             }
             busDAO.supprimer(bus.getMatricule());
-            return null; // Succès
+            return null;
         } catch (SQLIntegrityConstraintViolationException e) {
-            // Règle métier : un bus utilisé par un voyage ne peut pas être supprimé
             return "Impossible de supprimer le bus " + bus.getMatricule()
                     + " : il est affecté à un ou plusieurs voyages.";
         } catch (SQLException e) {

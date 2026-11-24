@@ -63,11 +63,17 @@ public class BusView extends VBox {
 
         TableColumn<Bus, Void> colActions = new TableColumn<>("Actions");
         colActions.setCellFactory(param -> new TableCell<>() {
+            private final Button btnModifier = Composants.boutonActionTable("Modifier");
             private final Button btnEtat = Composants.boutonActionTable("Changer état");
             private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
-            private final HBox conteneur = new HBox(8, btnEtat, btnSuppr);
+            private final HBox conteneur = new HBox(8, btnModifier, btnEtat, btnSuppr);
 
             {
+                btnModifier.setOnAction(e -> {
+                    Bus b = getTableView().getItems().get(getIndex());
+                    ouvrirDialogueModification(b);
+                });
+
                 btnEtat.setOnAction(e -> {
                     Bus b = getTableView().getItems().get(getIndex());
                     String erreur = busLogique.basculerEtat(b);
@@ -100,6 +106,53 @@ public class BusView extends VBox {
 
         tableBus.getColumns().setAll(List.of(colMatricule, colMarque, colModele, colNbPlaces, colEtat, colActions));
         tableBus.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+    }
+
+    private void ouvrirDialogueModification(Bus bus) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Modifier le bus " + bus.getMatricule());
+        dialog.setHeaderText("Modification des informations du bus " + bus.getMatricule());
+
+        ButtonType btnEnregistrer = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(btnEnregistrer, ButtonType.CANCEL);
+
+        TextField matField = new TextField(bus.getMatricule());
+        matField.setDisable(true);
+        TextField marqField = new TextField(bus.getMarque());
+        TextField modField = new TextField(bus.getModele());
+        TextField capField = new TextField(String.valueOf(bus.getNbplaces()));
+
+        GridPane grille = new GridPane();
+        grille.setHgap(10);
+        grille.setVgap(10);
+        grille.setPadding(new Insets(16));
+        grille.addRow(0, new Label("Matricule :"), matField);
+        grille.addRow(1, new Label("Marque :"), marqField);
+        grille.addRow(2, new Label("Modèle :"), modField);
+        grille.addRow(3, new Label("Capacité :"), capField);
+
+        dialog.getDialogPane().setContent(grille);
+
+        dialog.showAndWait().ifPresent(reponse -> {
+            if (reponse == btnEnregistrer) {
+                try {
+                    int nbPlaces = Integer.parseInt(capField.getText().trim());
+                    bus.setMarque(marqField.getText());
+                    bus.setModele(modField.getText());
+                    bus.setNbplaces(nbPlaces);
+
+                    String erreur = busLogique.modifierBus(bus);
+                    if (erreur == null) {
+                        rafraichirTableau();
+                    } else {
+                        afficherErreur(erreur);
+                        rafraichirTableau();
+                    }
+                } catch (NumberFormatException ex) {
+                    afficherErreur("Veuillez saisir un nombre valide pour la capacité.");
+                }
+            }
+        });
     }
 
     private HBox creerBarreAjout() {

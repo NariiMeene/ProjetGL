@@ -23,6 +23,7 @@ Modeles\Voyage.class
 Logique\VoyageLogique.class
 DAO\ReservationDAO$ReservationRefuseeException.class
 DAO\busDAO.class
+util\ChiffrementAES.class
 Frontend\VoyageView.class
 Frontend\AdministrationView.class
 ui\BarreFenetre.class
