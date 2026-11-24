@@ -63,13 +63,13 @@ public class PassagerLogique {
         if (!AuthentificationLogique.estConnecte()) return "Accès refusé : vous devez être connecté.";
         if (passager == null) return "Aucun passager sélectionné.";
         try {
-            // Règle métier : on ne supprime pas un passager qui a des réservations sur des voyages à venir
+            // Règle métier : on ne supprime pas un passager qui a des réservations sur des voyages à venir ou en cours
             long aVenir = reservationDAO.lister().stream()
-                    .filter(r -> r.getNumPassager() == passager.getNum() && (r.getVoyage() == null || !r.getVoyage().estParti()))
+                    .filter(r -> r.getNumPassager() == passager.getNum() && (r.getVoyage() == null || !r.getVoyage().estTermine()))
                     .count();
             if (aVenir > 0) {
                 return "Impossible de supprimer ce passager : il a " + aVenir
-                        + " réservation(s) sur des voyages à venir. Annulez-les d'abord.";
+                        + " réservation(s) sur des voyages à venir ou en cours. Annulez-les d'abord.";
             }
             passagerDAO.supprimer(passager.getNum());
             return null; // Succès

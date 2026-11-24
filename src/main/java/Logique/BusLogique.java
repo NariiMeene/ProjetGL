@@ -49,17 +49,17 @@ public class BusLogique {
         String ancienEtat = bus.getEtat();
         boolean versMaintenance = "En service".equals(ancienEtat);
 
-        // Règle métier : un bus ne passe pas en maintenance s'il a des voyages à venir
+        // Règle métier : un bus ne passe pas en maintenance s'il a des voyages à venir ou en cours
         if (versMaintenance) {
             try {
                 long nbAVenir = voyageDAO.lister().stream()
                         .filter(v -> v.getMatricule() != null
                                 && v.getMatricule().equalsIgnoreCase(bus.getMatricule())
-                                && !v.estParti())
+                                && !v.estTermine())
                         .count();
                 if (nbAVenir > 0) {
                     return "Impossible de mettre le bus " + bus.getMatricule()
-                            + " en maintenance : il a " + nbAVenir + " voyage(s) à venir.";
+                            + " en maintenance : il a " + nbAVenir + " voyage(s) à venir ou en cours.";
                 }
             } catch (SQLException e) {
                 e.printStackTrace();

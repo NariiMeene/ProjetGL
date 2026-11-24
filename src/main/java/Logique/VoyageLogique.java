@@ -29,12 +29,9 @@ public class VoyageLogique {
     }
 
     public List<Voyage> getVoyagesDisponibles() {
-        try {
-            return voyageDAO.listerDisponibles();
-        } catch (SQLException e) {
-            e.printStackTrace();
-            return new ArrayList<>();
-        }
+        return getTousLesVoyages().stream()
+                .filter(Voyage::estDisponible)
+                .collect(Collectors.toList());
     }
 
     // Vérifie si le bus est disponible sur le créneau [dateDepart + heureDepart, + duree]

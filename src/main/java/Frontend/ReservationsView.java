@@ -111,8 +111,8 @@ public class ReservationsView extends VBox {
             @Override
             public String toString(Voyage v) {
                 if (v == null) return "";
-                return "Voyage #" + v.getCodevoyage() + " | Départ : " + v.getDateDepart()
-                        + " | Bus : " + v.getMatricule() + " (" + v.getNbpersonneInscrite() + " inscrits - " + v.getPrix() + " DA)";
+                return "Voyage #" + v.getCodevoyage() + " | Départ : " + v.getDateDepart() + " " + v.getHeureDepart()
+                        + " | Bus : " + v.getMatricule() + " (" + v.calculerPlaceDisponible() + " places restantes - " + v.getPrix() + " DA)";
             }
 
             @Override
@@ -126,7 +126,7 @@ public class ReservationsView extends VBox {
         Voyage selection = comboVoyages.getValue();
         int codeSelection = selection != null ? selection.getCodevoyage() : -1;
 
-        List<Voyage> voyages = voyageLogique.getTousLesVoyages();
+        List<Voyage> voyages = voyageLogique.getVoyagesDisponibles();
         comboVoyages.setItems(FXCollections.observableArrayList(voyages));
 
         if (codeSelection != -1) {

@@ -49,7 +49,8 @@ public class AccueilView extends VBox {
         var reservations = reservationLogique.getToutesLesReservations();
         var busList = busLogique.getTousLesBus();
 
-        int totalPlacesDispo = voyages.stream()
+        var voyagesAVenir = voyages.stream().filter(v -> !v.estParti()).toList();
+        int totalPlacesDispo = voyagesAVenir.stream()
                 .mapToInt(v -> Math.max(0, v.calculerPlaceDisponible()))
                 .sum();
         int totalBilletsVendus = reservations.size();
@@ -58,9 +59,9 @@ public class AccueilView extends VBox {
 
         // 3. Grille des cartes statistiques
         HBox ligneStatsCommunes = new HBox(16,
-                creerCarteStat("Voyages programmés", String.valueOf(voyages.size()), "#3b82f6"),
+                creerCarteStat("Voyages à venir", String.valueOf(voyagesAVenir.size()), "#3b82f6"),
                 creerCarteStat("Places disponibles", String.valueOf(totalPlacesDispo), "#10b981"),
-                creerCarteStat("Passagers inscrits", String.valueOf(passagers.size()), "#8b5cf6"),
+                creerCarteStat("Passagers enregistrés", String.valueOf(passagers.size()), "#8b5cf6"),
                 creerCarteStat("Billets vendus", String.valueOf(totalBilletsVendus), "#f59e0b")
         );
 
@@ -80,7 +81,7 @@ public class AccueilView extends VBox {
         titreApercu.setStyle("-fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: white;");
 
         var voyagesDisponibles = voyages.stream()
-                .filter(Voyage::verifierDisponibilite)
+                .filter(Voyage::estDisponible)
                 .toList();
 
         TableView<Voyage> tableApercu = creerTableauApercu(voyagesDisponibles);

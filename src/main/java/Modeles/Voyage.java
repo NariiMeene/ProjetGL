@@ -62,6 +62,22 @@ public class Voyage {
         return debut != null && debut.isBefore(LocalDateTime.now());
     }
 
+    // Vrai si le voyage est terminé (date + heure d'arrivée dépassées)
+    public boolean estTermine() {
+        LocalDateTime fin = getFin();
+        return fin != null && fin.isBefore(LocalDateTime.now());
+    }
+
+    // Vrai si le voyage est parti mais pas encore arrivé
+    public boolean estEnCours() {
+        return estParti() && !estTermine();
+    }
+
+    // Voyage "disponible" (définition unique) : pas encore parti ET au moins une place libre
+    public boolean estDisponible() {
+        return !estParti() && verifierDisponibilite();
+    }
+
     // Vrai si le créneau de ce voyage chevauche celui de l'autre voyage
     public boolean chevauche(Voyage autre) {
         if (autre == null || getDebut() == null || autre.getDebut() == null) return false;

@@ -101,24 +101,6 @@ public class VoyageDAO {
         return liste;
     }
 
-    // "consulter les voyages disponibles" : pas encore partis et pas complets
-    public List<Voyage> listerDisponibles() throws SQLException {
-        List<Voyage> liste = new ArrayList<>();
-        String sql = SELECT_VOYAGE
-                + "WHERE v.nbpersonneInscrite < b.nbplaces AND v.datedepart >= CURDATE() "
-                + "ORDER BY v.datedepart, v.heuredepart";
-        try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                Voyage v = creer(rs);
-                v.setDestinations(listerDestinations(v.getCodevoyage()));
-                liste.add(v);
-            }
-        }
-        return liste;
-    }
-
     // Les destinations d'un voyage (table Constitue)
     public List<Destination> listerDestinations(int codevoyage) throws SQLException {
         List<Destination> liste = new ArrayList<>();
