@@ -23,19 +23,23 @@ public class BusLogique {
     }
 
     public boolean ajouterBus(Bus nouveau) {
-        if (!AuthentificationLogique.estAdminConnecte()) return false; // Droits : administrateur seulement
+        if (!AuthentificationLogique.estAdminConnecte()) return false;
         if (nouveau == null || nouveau.getMatricule() == null || nouveau.getMatricule().trim().isEmpty()
                 || nouveau.getNbplaces() <= 0) {
             return false;
         }
         try {
+            String matriculePropre = nouveau.getMatricule().trim();
             for (Bus b : busDAO.lister()) {
-                if (b.getMatricule().equalsIgnoreCase(nouveau.getMatricule().trim())) {
-                    return false; // Matricule déjà existant
+                if (b.getMatricule().equalsIgnoreCase(matriculePropre)) {
+                    return false;
                 }
             }
+            nouveau.setMatricule(matriculePropre); // <-- On nettoie l'objet avant insertion
             busDAO.ajouter(nouveau);
             return true;
+        } catch (SQLIntegrityConstraintViolationException e) {
+            return false;
         } catch (SQLException e) {
             e.printStackTrace();
             return false;

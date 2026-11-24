@@ -27,6 +27,9 @@ public class ReservationLogique {
 
     // Inscrire un passager à un voyage (retourne null si succès, sinon le message d'erreur)
     public String inscrirePassager(Passager passager, Voyage voyage) {
+        if (!AuthentificationLogique.estConnecte()) {
+    return "Accès refusé : vous devez être connecté.";
+}
         if (passager == null || voyage == null) {
             return "Veuillez sélectionner un passager et un voyage.";
         }
@@ -49,15 +52,20 @@ public class ReservationLogique {
                 return erreurConflit;
             }
 
-            // 3. Vérifier la capacité maximale du bus affecté au voyage
-            int capaciteBus = getCapaciteBus(voyage.getMatricule());
-            if (capaciteBus > 0 && voyage.getNbpersonneInscrite() >= capaciteBus) {
+           // 3. Vérifier la capacité maximale du bus affecté au voyage
+           int capaciteBus = getCapaciteBus(voyage.getMatricule());
+           if (capaciteBus <= 0) {
+                return "Réservation impossible : aucun bus valide n'est affecté à ce voyage.";
+            }
+           if (voyage.getNbpersonneInscrite() >= capaciteBus) {
                 return "Ce voyage est complet (" + capaciteBus + "/" + capaciteBus + " places occupées).";
             }
+            
 
             // 4. Enregistrer en base (transaction avec verrou sur le voyage : capacité revérifiée en base)
             reservationDAO.ajouter(passager.getNum(), voyage.getCodevoyage());
-            voyage.setNbpersonneInscrite(voyage.getNbpersonneInscrite() + 1);
+            int nbInscritsReel = reservationDAO.listerParVoyage(voyage.getCodevoyage()).size();
+            voyage.setNbpersonneInscrite(nbInscritsReel);
             return null; // Succès
 
         } catch (ReservationDAO.ReservationRefuseeException e) {
@@ -74,20 +82,26 @@ public class ReservationLogique {
 
     // Retourne un message d'erreur si le passager a déjà un voyage sur un créneau qui chevauche, sinon null
     private String verifierConflitHoraire(Passager passager, Voyage nouveauVoyage, List<Reservation> existantes) {
-        for (Reservation r : existantes) {
-            if (r.getNumPassager() != passager.getNum()) continue;
-            Voyage vExistant = r.getVoyage();
-            if (nouveauVoyage.chevauche(vExistant)) {
-                return "Conflit horaire : ce passager a déjà réservé le voyage #" + vExistant.getCodevoyage()
-                        + " le " + vExistant.getDateDepart() + " à " + vExistant.getDebut().toLocalTime()
-                        + " (durée " + vExistant.getDuree() + " jour(s)).";
-            }
+    for (Reservation r : existantes) {
+        if (r.getNumPassager() != passager.getNum()) continue;
+        Voyage vExistant = r.getVoyage();
+        if (vExistant == null) continue;
+
+        if (nouveauVoyage.chevauche(vExistant)) {
+            String heure = (vExistant.getDebut() != null)
+                    ? vExistant.getDebut().toLocalTime().toString()
+                    : String.valueOf(vExistant.getHeureDepart());
+            return "Conflit horaire : ce passager a déjà réservé le voyage #" + vExistant.getCodevoyage()
+                    + " le " + vExistant.getDateDepart() + " à " + heure
+                    + " (durée " + vExistant.getDuree() + " jour(s)).";
         }
-        return null;
     }
+    return null;
+}
 
     // Annuler une réservation (retourne null si succès, sinon le message d'erreur)
     public String annulerReservation(Reservation reservation) {
+        if (!AuthentificationLogique.estConnecte()) {return "Accès refusé : vous devez être connecté.";}
         if (reservation == null) return "Aucune réservation sélectionnée.";
 
         // Règle métier : on ne peut pas annuler la réservation d'un voyage déjà parti
@@ -97,10 +111,11 @@ public class ReservationLogique {
 
         try {
             reservationDAO.supprimer(reservation.getNumPassager(), reservation.getCodeVoyage());
-            Voyage v = reservation.getVoyage();
-            if (v != null && v.getNbpersonneInscrite() > 0) {
-                v.setNbpersonneInscrite(v.getNbpersonneInscrite() - 1);
-            }
+             Voyage v = reservation.getVoyage();
+            if (v != null) {
+            int nbInscritsReel = reservationDAO.listerParVoyage(v.getCodevoyage()).size();
+             v.setNbpersonneInscrite(nbInscritsReel);
+}
             return null; // Succès
         } catch (SQLException e) {
             e.printStackTrace();
@@ -124,12 +139,15 @@ public class ReservationLogique {
                 .collect(Collectors.toList());
     }
 
-    private int getCapaciteBus(String matricule) {
-        for (Bus b : busLogique.getTousLesBus()) {
-            if (b.getMatricule().equalsIgnoreCase(matricule)) {
-                return b.getNbplaces();
-            }
-        }
+   private int getCapaciteBus(String matricule) {
+    if (matricule == null || matricule.trim().isEmpty()) {
         return -1;
     }
+    for (Bus b : busLogique.getTousLesBus()) {
+        if (b.getMatricule() != null && b.getMatricule().equalsIgnoreCase(matricule.trim())) {
+            return b.getNbplaces();
+        }
+    }
+    return -1;
+}
 }

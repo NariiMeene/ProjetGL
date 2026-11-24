@@ -36,6 +36,8 @@ public class DestinationLogique {
             }
             Destination nouvelle = new Destination(0, villePropre);
             return destinationDAO.ajouter(nouvelle) != -1;
+        } catch (SQLIntegrityConstraintViolationException e) {
+            return false; // La base de données a bloqué le doublon simultané
         } catch (SQLException e) {
             e.printStackTrace();
             return false;

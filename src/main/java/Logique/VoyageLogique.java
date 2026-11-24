@@ -130,6 +130,10 @@ public class VoyageLogique {
             return "Le voyage #" + voyage.getCodevoyage()
                     + " est en cours : il ne peut pas être supprimé avant son arrivée.";
         }
+        if (voyage.estTermine()) {
+        return "Le voyage #" + voyage.getCodevoyage()
+                + " est terminé : il ne peut pas être supprimé afin de conserver l'historique et le chiffre d'affaires.";
+    }
         try {
             voyageDAO.supprimer(voyage.getCodevoyage());
             return null; // Succès

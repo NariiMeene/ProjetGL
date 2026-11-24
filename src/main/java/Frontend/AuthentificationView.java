@@ -90,13 +90,19 @@ public class AuthentificationView  {
         MFXButton loginBtn = new MFXButton("Se connecter");
         loginBtn.setPrefSize(290, 40);
         loginBtn.setStyle(Theme.BTN_PRIMAIRE);
-        new AuthentificationLogique(usernameField, passwordField, statusLabel, loginBtn,
-    () -> {
-        stage.setScene(new CadreView().creerScene(stage));
-        stage.sizeToScene();
-        stage.centerOnScreen();
-    });
+        AuthentificationLogique authLogique = new AuthentificationLogique();
 
+loginBtn.setOnAction(e -> {
+    String erreur = authLogique.connecter(usernameField.getText(), passwordField.getText());
+    if (erreur == null) {
+        statusLabel.setVisible(false);
+       stage.setScene(new CadreView().creerScene(stage));
+                stage.centerOnScreen();
+    } else {
+        statusLabel.setText(erreur);
+        statusLabel.setVisible(true);
+    }
+});
         formBox.getChildren().addAll(usersIcon, signInTitle, usernameField, passwordField, statusLabel, loginBtn);
 
         BarreFenetre windowControls = new BarreFenetre(stage);

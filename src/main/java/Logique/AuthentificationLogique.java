@@ -2,10 +2,6 @@ package Logique;
 
 import DAO.UtilisateurDAO;
 import Modeles.Utilisateur;
-import io.github.palexdev.materialfx.controls.MFXButton;
-import javafx.scene.control.Label;
-import javafx.scene.control.PasswordField;
-import javafx.scene.control.TextField;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -13,62 +9,46 @@ import java.util.List;
 
 public class AuthentificationLogique {
 
-    // Compte administrateur unique (hors base de données)
     private static final String ADMIN_LOGIN = "admin";
     private static final String ADMIN_PASS = "admin";
 
-    // Rôles possibles
     public static final String ROLE_ADMIN = "ADMIN";
     public static final String ROLE_AGENT = "AGENT";
 
-    // Garde en mémoire l'utilisateur actuellement connecté dans toute l'application
     public static Utilisateur utilisateurConnecte = null;
 
     private final UtilisateurDAO utilisateurDAO = new UtilisateurDAO();
 
-    // Constructeur sans paramètre pour l'écran Administration
     public AuthentificationLogique() {
     }
 
-    // Constructeur pour l'écran de Connexion
-    public AuthentificationLogique(TextField usernameField, PasswordField passwordField,
-                                   Label statusLabel, MFXButton loginBtn, Runnable onSucces) {
+    // Retourne null si la connexion réussit, sinon le message d'erreur à afficher
+    public String connecter(String identifiant, String motDePasse) {
+        String user = (identifiant != null) ? identifiant.trim() : "";
+        String pass = (motDePasse != null) ? motDePasse : "";
 
-        loginBtn.setOnAction(e -> {
-            String user = usernameField.getText().trim();
-            String pass = passwordField.getText();
+        if (user.isEmpty() || pass.isEmpty()) {
+            return "Veuillez remplir tous les champs.";
+        }
 
-            if (user.isEmpty() || pass.isEmpty()) {
-                statusLabel.setText("Veuillez remplir tous les champs.");
-                statusLabel.setVisible(true);
-                return;
+        // 1. Vérification du compte ADMIN unique
+        if (ADMIN_LOGIN.equalsIgnoreCase(user) && ADMIN_PASS.equals(pass)) {
+            utilisateurConnecte = new Utilisateur(0, ADMIN_LOGIN, ADMIN_PASS, ROLE_ADMIN);
+            return null; // Succès
+        }
+
+        // 2. Vérification des comptes AGENT en base de données
+        try {
+            Utilisateur trouve = utilisateurDAO.authentifier(user, pass);
+            if (trouve != null) {
+                utilisateurConnecte = trouve;
+                return null; // Succès
             }
-
-            // 1. Vérification du compte ADMIN unique (en dur, pas en BDD)
-            if (ADMIN_LOGIN.equalsIgnoreCase(user) && ADMIN_PASS.equals(pass)) {
-                utilisateurConnecte = new Utilisateur(0, ADMIN_LOGIN, ADMIN_PASS, ROLE_ADMIN);
-                statusLabel.setVisible(false);
-                onSucces.run();
-                return;
-            }
-
-            // 2. Sinon, vérification des comptes AGENT dans la base de données
-            try {
-                Utilisateur trouve = utilisateurDAO.authentifier(user, pass);
-                if (trouve != null) {
-                    utilisateurConnecte = trouve;
-                    statusLabel.setVisible(false);
-                    onSucces.run();
-                } else {
-                    statusLabel.setText("Identifiant ou mot de passe incorrect.");
-                    statusLabel.setVisible(true);
-                }
-            } catch (SQLException ex) {
-                ex.printStackTrace();
-                statusLabel.setText("Erreur de connexion à la base de données.");
-                statusLabel.setVisible(true);
-            }
-        });
+            return "Identifiant ou mot de passe incorrect.";
+        } catch (SQLException ex) {
+            ex.printStackTrace();
+            return "Erreur de connexion à la base de données.";
+        }
     }
 
     // --- Méthodes d'administration des comptes AGENTS (réservées à l'ADMIN unique) ---

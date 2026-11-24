@@ -44,14 +44,32 @@ public class PassagerDAO {
         }
     }
 
-    // Supprime le passager. Le nombre d'inscrits des voyages est calculé (COUNT sur Effectuer),
-    // il n'y a donc plus de compteur à décrémenter. La couche logique refuse la suppression
-    // d'un passager qui a des réservations (pour conserver l'historique).
+    // Supprime le passager. Le compteur n'est décrémenté que pour les voyages
+    // qui ne sont pas encore terminés : les voyages terminés conservent leur historique.
     public void supprimer(int num) throws SQLException {
-        try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement("DELETE FROM Passager WHERE num = ?")) {
-            ps.setInt(1, num);
-            ps.executeUpdate();
+        String sqlMajCompteurs =
+                "UPDATE Voyage v JOIN Effectuer e ON e.codevoyage = v.codevoyage "
+              + "SET v.nbpersonneInscrite = GREATEST(v.nbpersonneInscrite - 1, 0) "
+              + "WHERE e.num = ? "
+              + "AND TIMESTAMPADD(DAY, v.duree, TIMESTAMP(v.datedepart, v.heuredepart)) >= NOW()";
+        String sqlDelete = "DELETE FROM Passager WHERE num = ?";
+
+        try (Connection con = ConnexionDB.getConnection()) {
+            con.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = con.prepareStatement(sqlMajCompteurs)) {
+                    ps.setInt(1, num);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = con.prepareStatement(sqlDelete)) {
+                    ps.setInt(1, num);
+                    ps.executeUpdate();
+                }
+                con.commit();
+            } catch (SQLException e) {
+                con.rollback();
+                throw e;
+            }
         }
     }
 
