@@ -21,6 +21,7 @@ DAO\DestinationDAO.class
 Modeles\Destination.class
 Modeles\Voyage.class
 Logique\VoyageLogique.class
+DAO\ReservationDAO$ReservationRefuseeException.class
 DAO\busDAO.class
 Frontend\VoyageView.class
 Frontend\AdministrationView.class

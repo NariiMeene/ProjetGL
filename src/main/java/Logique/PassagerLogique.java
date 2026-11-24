@@ -3,6 +3,7 @@ package Logique;
 import DAO.PassagerDAO;
 import DAO.ReservationDAO;
 import Modeles.Passager;
+import Modeles.Reservation;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,13 +64,26 @@ public class PassagerLogique {
         if (!AuthentificationLogique.estConnecte()) return "Accès refusé : vous devez être connecté.";
         if (passager == null) return "Aucun passager sélectionné.";
         try {
-            // Règle métier : on ne supprime pas un passager qui a des réservations sur des voyages à venir ou en cours
-            long aVenir = reservationDAO.lister().stream()
-                    .filter(r -> r.getNumPassager() == passager.getNum() && (r.getVoyage() == null || !r.getVoyage().estTermine()))
-                    .count();
+            // Règle métier : un passager qui a des réservations ne peut pas être supprimé.
+            // - voyages à venir / en cours : il faut d'abord annuler ces réservations ;
+            // - voyages terminés : on conserve l'historique (et le chiffre d'affaires) intact.
+            long aVenir = 0;
+            long passees = 0;
+            for (Reservation r : reservationDAO.lister()) {
+                if (r.getNumPassager() != passager.getNum()) continue;
+                if (r.getVoyage() == null || !r.getVoyage().estTermine()) {
+                    aVenir++;
+                } else {
+                    passees++;
+                }
+            }
             if (aVenir > 0) {
                 return "Impossible de supprimer ce passager : il a " + aVenir
                         + " réservation(s) sur des voyages à venir ou en cours. Annulez-les d'abord.";
+            }
+            if (passees > 0) {
+                return "Impossible de supprimer ce passager : il a " + passees
+                        + " réservation(s) sur des voyages terminés (historique conservé).";
             }
             passagerDAO.supprimer(passager.getNum());
             return null; // Succès

@@ -12,9 +12,11 @@ import util.ConnexionDB;
 
 public class UtilisateurDAO {
 
-    // Authentifie un utilisateur et retourne l'objet complet (ou null si échec)
+    // Authentifie un utilisateur et retourne l'objet complet (ou null si échec).
+    // BINARY : le mot de passe est comparé en respectant majuscules/minuscules et accents
+    // (la collation MySQL par défaut est insensible à la casse).
     public Utilisateur authentifier(String login, String motdepasse) throws SQLException {
-        String sql = "SELECT * FROM Utilisateur WHERE login = ? AND motdepasse = ?";
+        String sql = "SELECT * FROM Utilisateur WHERE login = ? AND BINARY motdepasse = ?";
         try (Connection con = ConnexionDB.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, login);

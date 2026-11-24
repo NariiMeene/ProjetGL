@@ -17,7 +17,7 @@ import java.util.List;
 public class VoyageDAO {
 
     private static final String SELECT_VOYAGE =
-        "SELECT v.codevoyage, v.datedepart, v.duree, v.nbpersonneInscrite, v.heuredepart, v.prix, v.matricule, "
+        "SELECT v.codevoyage, v.datedepart, v.duree, (SELECT COUNT(*) FROM Effectuer ec WHERE ec.codevoyage = v.codevoyage) AS nbpersonneInscrite, v.heuredepart, v.prix, v.matricule, "
         + "b.marque, b.modele, b.nbplaces, b.etat "
         + "FROM Voyage v JOIN Bus b ON v.matricule = b.matricule ";
 

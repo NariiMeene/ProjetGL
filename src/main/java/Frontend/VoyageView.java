@@ -27,7 +27,6 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 public class VoyageView extends VBox {
@@ -103,31 +102,30 @@ public class VoyageView extends VBox {
                 {
                     btnSuppr.setOnAction(e -> {
                         Voyage v = getTableView().getItems().get(getIndex());
+                        if (v.estEnCours()) {
+                            // Voyage en cours : suppression interdite (la logique renvoie le message d'erreur)
+                            afficherErreur(Alert.AlertType.ERROR, "Erreur", voyageLogique.supprimerVoyage(v));
+                            return;
+                        }
                         int nbReservations = voyageLogique.compterReservations(v.getCodevoyage());
-                        String justification = null;
-                        if (nbReservations > 0 && v.estParti()) {
-                            // Voyage déjà parti avec réservations : avertissement seul, sans justification
-                            if (!Composants.confirmerAction("Voyage déjà parti",
-                                    "Le voyage #" + v.getCodevoyage() + " est déjà parti et a " + nbReservations
+                        if (nbReservations > 0 && v.estTermine()) {
+                            // Voyage terminé avec réservations : avertissement (historique effacé)
+                            if (!Composants.confirmerAction("Voyage terminé",
+                                    "Le voyage #" + v.getCodevoyage() + " est terminé et a " + nbReservations
                                     + " réservation(s) (historique).\nLa suppression effacera aussi toutes ces réservations. Continuer ?")) {
                                 return;
                             }
                         } else if (nbReservations > 0) {
-                            // Voyage à venir avec réservations : avertissement + justification obligatoire
-                            TextInputDialog dialogue = new TextInputDialog();
-                            dialogue.setTitle("Voyage avec réservations");
-                            dialogue.setHeaderText("Le voyage #" + v.getCodevoyage() + " a " + nbReservations
-                                    + " réservation(s). Elles seront toutes supprimées.");
-                            dialogue.setContentText("Justification :");
-                            Optional<String> reponse = dialogue.showAndWait();
-                            if (reponse.isEmpty()) {
-                                return; // Annulé
+                            // Voyage à venir avec réservations : avertissement
+                            if (!Composants.confirmerAction("Voyage avec réservations",
+                                    "Le voyage #" + v.getCodevoyage() + " a " + nbReservations
+                                    + " réservation(s).\nElles seront toutes supprimées. Continuer ?")) {
+                                return;
                             }
-                            justification = reponse.get();
                         } else if (!Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le voyage #" + v.getCodevoyage() + " ?")) {
                             return;
                         }
-                        String erreur = voyageLogique.supprimerVoyage(v, justification);
+                        String erreur = voyageLogique.supprimerVoyage(v);
                         if (erreur == null) {
                             rafraichirTableau();
                         } else {

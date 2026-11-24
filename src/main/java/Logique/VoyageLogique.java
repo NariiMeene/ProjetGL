@@ -116,23 +116,21 @@ public class VoyageLogique {
     }
 
     // Supprime un voyage (retourne null si succès, sinon le message d'erreur).
-    // Voyage à venir avec réservations : justification obligatoire.
-    // Voyage déjà parti : pas de justification (l'avertissement est fait par l'écran).
-    // Dans tous les cas, les réservations du voyage sont supprimées avec lui.
-    public String supprimerVoyage(Voyage voyage, String justification) {
+    // - voyage en cours (parti mais pas encore arrivé) : suppression refusée, des passagers sont en route ;
+    // - voyage à venir ou terminé : suppression autorisée, les réservations du voyage sont supprimées avec lui
+    //   (l'avertissement est fait par l'écran).
+    public String supprimerVoyage(Voyage voyage) {
         if (!AuthentificationLogique.estAdminConnecte()) {
             return "Seul l'administrateur peut supprimer un voyage.";
         }
         if (voyage == null) {
             return "Aucun voyage sélectionné.";
         }
+        if (voyage.estEnCours()) {
+            return "Le voyage #" + voyage.getCodevoyage()
+                    + " est en cours : il ne peut pas être supprimé avant son arrivée.";
+        }
         try {
-            int nbReservations = reservationDAO.listerParVoyage(voyage.getCodevoyage()).size();
-            if (nbReservations > 0 && !voyage.estParti()
-                    && (justification == null || justification.trim().length() < 5)) {
-                return "Ce voyage a " + nbReservations + " réservation(s) : une justification "
-                        + "(5 caractères minimum) est obligatoire pour le supprimer.";
-            }
             voyageDAO.supprimer(voyage.getCodevoyage());
             return null; // Succès
         } catch (SQLException e) {

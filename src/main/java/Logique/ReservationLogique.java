@@ -6,6 +6,7 @@ import Modeles.Passager;
 import Modeles.Reservation;
 import Modeles.Voyage;
 import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -54,14 +55,20 @@ public class ReservationLogique {
                 return "Ce voyage est complet (" + capaciteBus + "/" + capaciteBus + " places occupées).";
             }
 
-            // 4. Enregistrer en base (transaction Effectuer + incrément Voyage)
+            // 4. Enregistrer en base (transaction avec verrou sur le voyage : capacité revérifiée en base)
             reservationDAO.ajouter(passager.getNum(), voyage.getCodevoyage());
             voyage.setNbpersonneInscrite(voyage.getNbpersonneInscrite() + 1);
             return null; // Succès
 
+        } catch (ReservationDAO.ReservationRefuseeException e) {
+            // Refus métier (voyage complet, introuvable...) : le message est destiné à l'utilisateur
+            return e.getMessage();
+        } catch (SQLIntegrityConstraintViolationException e) {
+            e.printStackTrace();
+            return "Réservation impossible : ce passager est déjà inscrit sur ce voyage, ou le passager/voyage n'existe plus.";
         } catch (SQLException e) {
             e.printStackTrace();
-            return e.getMessage() != null ? e.getMessage() : "Erreur lors de l'enregistrement de la réservation.";
+            return "Erreur lors de l'enregistrement de la réservation en base de données.";
         }
     }
 
