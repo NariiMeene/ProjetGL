@@ -37,6 +37,27 @@ public class busDAO {
         }
     }
 
+    // Retourne le bus ou null s'il n'existe pas
+    public Bus trouver(String matricule) throws SQLException {
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT * FROM Bus WHERE matricule = ?")) {
+            ps.setString(1, matricule);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? creer(rs) : null;
+            }
+        }
+    }
+
+    public boolean existe(String matricule) throws SQLException {
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT 1 FROM Bus WHERE matricule = ?")) {
+            ps.setString(1, matricule);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     // Échoue si le bus est utilisé par un voyage (clé étrangère)
     public void supprimer(String matricule) throws SQLException {
         try (Connection con = ConnexionDB.getConnection();

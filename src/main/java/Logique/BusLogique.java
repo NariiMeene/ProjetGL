@@ -1,14 +1,19 @@
 package Logique;
 
-import DAO.VoyageDAO;
 import DAO.busDAO;
-import Modeles.Bus;
+import DAO.VoyageDAO;
 import java.sql.SQLException;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import Modeles.Bus;
+import Modeles.Voyage;
 
 public class BusLogique {
+
+    private static final Logger LOGGER = Logger.getLogger(BusLogique.class.getName());
 
     private final busDAO busDAO = new busDAO();
     private final VoyageDAO voyageDAO = new VoyageDAO();
@@ -17,52 +22,84 @@ public class BusLogique {
         try {
             return busDAO.lister();
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de lister les bus", e);
             return new ArrayList<>();
         }
     }
 
-    public boolean ajouterBus(Bus nouveau) {
-        if (!AuthentificationLogique.estAdminConnecte()) return false;
-        if (nouveau == null || nouveau.getMatricule() == null || nouveau.getMatricule().trim().isEmpty()
-                || nouveau.getNbplaces() <= 0) {
-            return false;
+    // Retourne le bus correspondant au matricule, ou null s'il n'existe pas
+    public Bus trouverBus(String matricule) {
+        if (matricule == null || matricule.trim().isEmpty()) {
+            return null;
         }
         try {
-            String matriculePropre = nouveau.getMatricule().trim();
-            for (Bus b : busDAO.lister()) {
-                if (b.getMatricule().equalsIgnoreCase(matriculePropre)) {
-                    return false;
-                }
-            }
-            nouveau.setMatricule(matriculePropre);
-            busDAO.ajouter(nouveau);
-            return true;
-        } catch (SQLIntegrityConstraintViolationException e) {
-            return false;
+            return busDAO.trouver(matricule.trim());
         } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
+            LOGGER.log(Level.SEVERE, "Impossible de chercher le bus " + matricule, e);
+            return null;
         }
     }
 
-    // Modifie les informations d'un bus existant (retourne null si succès, sinon le message d'erreur)
-    public String modifierBus(Bus bus) {
+    // Ajoute un bus (retourne null si succès, sinon le message d'erreur)
+    public String ajouterBus(Bus nouveau) {
         if (!AuthentificationLogique.estAdminConnecte()) {
             return "Accès refusé : action réservée à l'administrateur.";
         }
-        if (bus == null || bus.getMarque() == null || bus.getMarque().trim().isEmpty()
-                || bus.getModele() == null || bus.getModele().trim().isEmpty()
-                || bus.getNbplaces() <= 0) {
+        if (nouveau == null || nouveau.getMatricule() == null || nouveau.getMatricule().trim().isEmpty()
+                || nouveau.getNbplaces() <= 0) {
+            return "Veuillez renseigner un matricule et une capacité valide (> 0).";
+        }
+        try {
+            String matriculePropre = nouveau.getMatricule().trim();
+            if (busDAO.existe(matriculePropre)) {
+                return "Ce matricule existe déjà.";
+            }
+            nouveau.setMatricule(matriculePropre);
+            busDAO.ajouter(nouveau);
+            return null;
+        } catch (SQLIntegrityConstraintViolationException e) {
+            return "Ce matricule existe déjà.";
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Impossible d'ajouter le bus", e);
+            return "Impossible d'ajouter ce bus en base de données.";
+        }
+    }
+
+    // Modifie les informations d'un bus existant (retourne null si succès, sinon le message d'erreur).
+    // L'objet bus n'est modifié qu'une fois toutes les validations passées et l'enregistrement réussi.
+    public String modifierBus(Bus bus, String marque, String modele, int nbplaces) {
+        if (!AuthentificationLogique.estAdminConnecte()) {
+            return "Accès refusé : action réservée à l'administrateur.";
+        }
+        if (bus == null) {
+            return "Aucun bus sélectionné.";
+        }
+        if (marque == null || marque.trim().isEmpty()
+                || modele == null || modele.trim().isEmpty()
+                || nbplaces <= 0) {
             return "Veuillez renseigner une marque, un modèle et une capacité valide (> 0).";
         }
         try {
-            bus.setMarque(bus.getMarque().trim());
-            bus.setModele(bus.getModele().trim());
-            busDAO.modifier(bus);
+            // La nouvelle capacité doit couvrir le voyage le plus rempli (voyages non terminés) de ce bus
+            int maxInscrits = voyageDAO.listerParBus(bus.getMatricule()).stream()
+                    .filter(v -> !v.estTermine())
+                    .mapToInt(Voyage::getNbpersonneInscrite)
+                    .max()
+                    .orElse(0);
+            if (nbplaces < maxInscrits) {
+                return "Capacité insuffisante : un voyage de ce bus a déjà " + maxInscrits
+                        + " passager(s) inscrit(s).";
+            }
+
+            Bus modifie = new Bus(bus.getMatricule(), marque.trim(), modele.trim(), nbplaces, bus.getEtat());
+            busDAO.modifier(modifie);
+
+            bus.setMarque(modifie.getMarque());
+            bus.setModele(modifie.getModele());
+            bus.setNbplaces(modifie.getNbplaces());
             return null;
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de modifier le bus " + bus.getMatricule(), e);
             return "Impossible de modifier ce bus en base de données.";
         }
     }
@@ -76,17 +113,15 @@ public class BusLogique {
 
         if (versMaintenance) {
             try {
-                long nbAVenir = voyageDAO.lister().stream()
-                        .filter(v -> v.getMatricule() != null
-                                && v.getMatricule().equalsIgnoreCase(bus.getMatricule())
-                                && !v.estTermine())
+                long nbAVenir = voyageDAO.listerParBus(bus.getMatricule()).stream()
+                        .filter(v -> !v.estTermine())
                         .count();
                 if (nbAVenir > 0) {
                     return "Impossible de mettre le bus " + bus.getMatricule()
                             + " en maintenance : il a " + nbAVenir + " voyage(s) à venir ou en cours.";
                 }
             } catch (SQLException e) {
-                e.printStackTrace();
+                LOGGER.log(Level.SEVERE, "Impossible de vérifier les voyages du bus " + bus.getMatricule(), e);
                 return "Impossible de vérifier les voyages de ce bus en base de données.";
             }
         }
@@ -97,7 +132,7 @@ public class BusLogique {
             return null;
         } catch (SQLException e) {
             bus.setEtat(ancienEtat);
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de modifier l'état du bus " + bus.getMatricule(), e);
             return "Impossible de modifier l'état du bus en base de données.";
         }
     }
@@ -107,10 +142,7 @@ public class BusLogique {
         if (!AuthentificationLogique.estAdminConnecte()) return "Accès refusé : action réservée à l'administrateur.";
         if (bus == null) return "Aucun bus sélectionné.";
         try {
-            long nbVoyages = voyageDAO.lister().stream()
-                    .filter(v -> v.getMatricule() != null
-                            && v.getMatricule().equalsIgnoreCase(bus.getMatricule()))
-                    .count();
+            int nbVoyages = voyageDAO.listerParBus(bus.getMatricule()).size();
             if (nbVoyages > 0) {
                 return "Impossible de supprimer le bus " + bus.getMatricule()
                         + " : il est affecté à " + nbVoyages + " voyage(s).";
@@ -121,7 +153,7 @@ public class BusLogique {
             return "Impossible de supprimer le bus " + bus.getMatricule()
                     + " : il est affecté à un ou plusieurs voyages.";
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de supprimer le bus " + bus.getMatricule(), e);
             if (e.getErrorCode() == 1451) {
                 return "Impossible de supprimer le bus " + bus.getMatricule()
                         + " : il est affecté à un ou plusieurs voyages.";

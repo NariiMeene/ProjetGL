@@ -31,7 +31,7 @@ public class VoyageDAO {
             try {
                 int code;
                 try (PreparedStatement ps = con.prepareStatement(
-                        "INSERT INTO Voyage (datedepart, duree, nbpersonneInscrite, heuredepart, prix, matricule) VALUES (?, ?, 0, ?, ?, ?)",
+                        "INSERT INTO Voyage (datedepart, duree, heuredepart, prix, matricule) VALUES (?, ?, ?, ?, ?)",
                         Statement.RETURN_GENERATED_KEYS)) {
                     ps.setDate(1, ConversionDates.versSql(v.getDateDepart()));
                     ps.setInt(2, v.getDuree());
@@ -99,6 +99,33 @@ public class VoyageDAO {
             }
         }
         return liste;
+    }
+
+    // Les voyages d'un bus (requête ciblée au lieu de tout charger)
+    public List<Voyage> listerParBus(String matricule) throws SQLException {
+        List<Voyage> liste = new ArrayList<>();
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement(SELECT_VOYAGE + "WHERE v.matricule = ? ORDER BY v.datedepart, v.heuredepart")) {
+            ps.setString(1, matricule);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    liste.add(creer(rs));
+                }
+            }
+        }
+        return liste;
+    }
+
+    // Nombre de voyages qui utilisent une destination
+    public int compterParDestination(int codeDestination) throws SQLException {
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT COUNT(*) FROM Constitue WHERE code = ?")) {
+            ps.setInt(1, codeDestination);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
+            }
+        }
     }
 
     // Les destinations d'un voyage (table Constitue)

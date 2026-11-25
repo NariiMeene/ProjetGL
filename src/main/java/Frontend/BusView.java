@@ -137,17 +137,12 @@ public class BusView extends VBox {
             if (reponse == btnEnregistrer) {
                 try {
                     int nbPlaces = Integer.parseInt(capField.getText().trim());
-                    bus.setMarque(marqField.getText());
-                    bus.setModele(modField.getText());
-                    bus.setNbplaces(nbPlaces);
 
-                    String erreur = busLogique.modifierBus(bus);
-                    if (erreur == null) {
-                        rafraichirTableau();
-                    } else {
+                    String erreur = busLogique.modifierBus(bus, marqField.getText(), modField.getText(), nbPlaces);
+                    if (erreur != null) {
                         afficherErreur(erreur);
-                        rafraichirTableau();
                     }
+                    rafraichirTableau();
                 } catch (NumberFormatException ex) {
                     afficherErreur("Veuillez saisir un nombre valide pour la capacité.");
                 }
@@ -187,11 +182,12 @@ public class BusView extends VBox {
                         nbPlaces,
                         etatCombo.getValue()
                 );
-                if (busLogique.ajouterBus(b)) {
+                String erreur = busLogique.ajouterBus(b);
+                if (erreur == null) {
                     rafraichirTableau();
                     matField.clear(); marqField.clear(); modField.clear(); capField.clear();
                 } else {
-                    afficherErreur("Ce matricule existe déjà ou l'ajout en base a échoué.");
+                    afficherErreur(erreur);
                 }
             } catch (NumberFormatException ex) {
                 afficherErreur("Veuillez saisir un nombre valide pour la capacité.");

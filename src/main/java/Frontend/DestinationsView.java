@@ -93,11 +93,12 @@ public class DestinationsView extends VBox {
                 afficherErreur("Veuillez saisir le nom d'une ville.");
                 return;
             }
-            if (destinationLogique.ajouterDestination(villeField.getText())) {
+            String erreur = destinationLogique.ajouterDestination(villeField.getText());
+            if (erreur == null) {
                 rafraichirTableau();
                 villeField.clear();
             } else {
-                afficherErreur("Cette ville existe déjà ou l'ajout en base a échoué.");
+                afficherErreur(erreur);
             }
         });
 

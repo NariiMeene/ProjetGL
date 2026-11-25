@@ -7,8 +7,12 @@ import util.ChiffrementAES;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class AuthentificationLogique {
+
+    private static final Logger LOGGER = Logger.getLogger(AuthentificationLogique.class.getName());
 
     private static final String ADMIN_LOGIN = "admin";
     private static final String ADMIN_PASS = "admin";
@@ -54,7 +58,7 @@ public class AuthentificationLogique {
             }
             return "Identifiant ou mot de passe incorrect.";
         } catch (SQLException ex) {
-            ex.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Erreur lors de la connexion", ex);
             return "Erreur de connexion à la base de données.";
         }
     }
@@ -65,7 +69,7 @@ public class AuthentificationLogique {
         try {
             return utilisateurDAO.lister();
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de lister les utilisateurs", e);
             return new ArrayList<>();
         }
     }
@@ -82,17 +86,15 @@ public class AuthentificationLogique {
             return "Cet identifiant est réservé à l'administrateur unique.";
         }
         try {
-            for (Utilisateur u : utilisateurDAO.lister()) {
-                if (u.getLogin().equalsIgnoreCase(loginPropre)) {
-                    return "Cet identifiant existe déjà.";
-                }
+            if (utilisateurDAO.existeLogin(loginPropre, 0)) {
+                return "Cet identifiant existe déjà.";
             }
             String passChiffre = ChiffrementAES.chiffrer(motDePasse);
             Utilisateur nouvelAgent = new Utilisateur(0, loginPropre, passChiffre, ROLE_AGENT);
             return utilisateurDAO.ajouter(nouvelAgent) != -1 ? null : "Erreur lors de la création du compte.";
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Erreur base de données : " + e.getMessage();
+            LOGGER.log(Level.SEVERE, "Erreur base de données (comptes agents)", e);
+            return "Erreur base de données : l'opération a échoué.";
         }
     }
 
@@ -111,10 +113,8 @@ public class AuthentificationLogique {
             return "Cet identifiant est réservé à l'administrateur unique.";
         }
         try {
-            for (Utilisateur u : utilisateurDAO.lister()) {
-                if (u.getId() != cible.getId() && u.getLogin().equalsIgnoreCase(loginPropre)) {
-                    return "Cet identifiant existe déjà.";
-                }
+            if (utilisateurDAO.existeLogin(loginPropre, cible.getId())) {
+                return "Cet identifiant existe déjà.";
             }
             cible.setLogin(loginPropre);
             if (nouveauMotDePasse != null && !nouveauMotDePasse.isEmpty()) {
@@ -123,8 +123,8 @@ public class AuthentificationLogique {
             utilisateurDAO.modifier(cible);
             return null;
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Erreur base de données : " + e.getMessage();
+            LOGGER.log(Level.SEVERE, "Erreur base de données (comptes agents)", e);
+            return "Erreur base de données : l'opération a échoué.";
         }
     }
 
@@ -139,8 +139,8 @@ public class AuthentificationLogique {
             utilisateurDAO.supprimer(cible.getId());
             return null; // Succès
         } catch (SQLException e) {
-            e.printStackTrace();
-            return "Erreur base de données : " + e.getMessage();
+            LOGGER.log(Level.SEVERE, "Erreur base de données (comptes agents)", e);
+            return "Erreur base de données : l'opération a échoué.";
         }
     }
 

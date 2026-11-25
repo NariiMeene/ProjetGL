@@ -60,10 +60,7 @@ public class ReservationsView extends VBox {
         recherchePassager.textProperty().addListener((obs, ancienTexte, nouveauTexte) -> {
             var filtres = passagerLogique.rechercherPassagers(nouveauTexte);
             comboPassagers.setItems(FXCollections.observableArrayList(filtres));
-            if (!filtres.isEmpty()) {
-                comboPassagers.getSelectionModel().selectFirst();
-                comboPassagers.show();
-            }
+            comboPassagers.getSelectionModel().clearSelection();
         });
 
         // 3. Sélection du voyage (1 ligne dans Effectuer = 1 passager inscrit)

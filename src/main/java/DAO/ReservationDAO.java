@@ -17,104 +17,129 @@ import util.ConversionDates;
 public class ReservationDAO {
 
     /**
-     * Exception levée quand la réservation est refusée pour une raison métier
-     * (voyage complet, voyage introuvable...). Son message peut être affiché tel quel à l'utilisateur.
+     * Exception métier : la réservation est refusée (voyage complet, conflit horaire, voyage introuvable...).
+     * Ce n'est pas une erreur SQL ; son message peut être affiché tel quel à l'utilisateur.
      */
-    public static class ReservationRefuseeException extends SQLException {
+    public static class ReservationRefuseeException extends Exception {
         public ReservationRefuseeException(String message) {
             super(message);
         }
     }
 
-    /**
-     * Ajoute une réservation si le voyage n'est pas complet.
-     * La ligne du voyage est verrouillée (FOR UPDATE) pendant la transaction : deux agents qui réservent
-     * en même temps sont traités l'un après l'autre, donc la capacité du bus ne peut pas être dépassée.
-     * Le nombre d'inscrits est calculé avec COUNT(*) sur Effectuer (plus de compteur à maintenir).
-     */
-    public void ajouter(int numPassager, int codeVoyage) throws SQLException {
-        String sqlVerrou = "SELECT matricule FROM Voyage WHERE codevoyage = ? FOR UPDATE";
-        String sqlCapacite = "SELECT nbplaces FROM Bus WHERE matricule = ?";
-        String sqlNbInscrits = "SELECT COUNT(*) FROM Effectuer WHERE codevoyage = ?";
-        String sqlInsert = "INSERT INTO Effectuer (num, codevoyage) VALUES (?, ?)";
+    // Le nombre d'inscrits est toujours calculé (COUNT sur Effectuer), jamais stocké.
+    private static final String SELECT_RESERVATION =
+        "SELECT p.num, p.nom, p.prenom, p.adresse, p.telephone, "
+      + "v.codevoyage, v.datedepart, v.duree, "
+      + "(SELECT COUNT(*) FROM Effectuer ec WHERE ec.codevoyage = v.codevoyage) AS nbpersonneInscrite, "
+      + "v.heuredepart, v.prix, b.matricule, b.marque, b.modele, b.nbplaces, b.etat "
+      + "FROM Effectuer e "
+      + "JOIN Passager p ON e.num = p.num "
+      + "JOIN Voyage v ON e.codevoyage = v.codevoyage "
+      + "JOIN Bus b ON v.matricule = b.matricule ";
 
+    /**
+     * Ajoute une réservation dans une seule transaction qui contrôle tout :
+     * le passager et le voyage sont verrouillés (FOR UPDATE), donc deux agents qui réservent en même temps
+     * sont traités l'un après l'autre. Sont vérifiés dans la transaction : conflit horaire du passager
+     * et capacité du bus.
+     */
+    public void ajouter(int numPassager, int codeVoyage) throws SQLException, ReservationRefuseeException {
         try (Connection con = ConnexionDB.getConnection()) {
             con.setAutoCommit(false);
             con.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             try {
-                // 1. Verrouiller le voyage (et récupérer son bus)
-                String matricule;
-                try (PreparedStatement ps = con.prepareStatement(sqlVerrou)) {
+                // 1. Verrouiller le passager puis le voyage (toujours dans cet ordre : pas d'interblocage)
+                try (PreparedStatement ps = con.prepareStatement("SELECT num FROM Passager WHERE num = ? FOR UPDATE")) {
+                    ps.setInt(1, numPassager);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new ReservationRefuseeException("Passager introuvable (n° : " + numPassager + ").");
+                        }
+                    }
+                }
+
+                Voyage nouveau;
+                int capacite;
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT v.datedepart, v.heuredepart, v.duree, b.nbplaces "
+                      + "FROM Voyage v JOIN Bus b ON v.matricule = b.matricule "
+                      + "WHERE v.codevoyage = ? FOR UPDATE")) {
                     ps.setInt(1, codeVoyage);
                     try (ResultSet rs = ps.executeQuery()) {
                         if (!rs.next()) {
-                            throw new ReservationRefuseeException("Voyage introuvable (code : " + codeVoyage + ").");
+                            throw new ReservationRefuseeException(
+                                    "Voyage introuvable ou sans bus valide (code : " + codeVoyage + ").");
                         }
-                        matricule = rs.getString(1);
+                        nouveau = new Voyage(codeVoyage,
+                                ConversionDates.versLocalDate(rs.getDate("datedepart")),
+                                ConversionDates.versLocalTime(rs.getTime("heuredepart")),
+                                rs.getInt("duree"), 0, 0, null);
+                        capacite = rs.getInt("nbplaces");
                     }
                 }
 
-                // 2. Capacité du bus
-                int capacite;
-                try (PreparedStatement ps = con.prepareStatement(sqlCapacite)) {
-                    ps.setString(1, matricule);
+                // 2. Conflit horaire avec les autres voyages du passager
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT v.codevoyage, v.datedepart, v.heuredepart, v.duree "
+                      + "FROM Effectuer e JOIN Voyage v ON e.codevoyage = v.codevoyage WHERE e.num = ?")) {
+                    ps.setInt(1, numPassager);
                     try (ResultSet rs = ps.executeQuery()) {
-                        if (!rs.next()) {
-                            throw new ReservationRefuseeException("Bus du voyage introuvable (matricule : " + matricule + ").");
+                        while (rs.next()) {
+                            Voyage existant = new Voyage(rs.getInt("codevoyage"),
+                                    ConversionDates.versLocalDate(rs.getDate("datedepart")),
+                                    ConversionDates.versLocalTime(rs.getTime("heuredepart")),
+                                    rs.getInt("duree"), 0, 0, null);
+                            if (nouveau.chevauche(existant)) {
+                                throw new ReservationRefuseeException(
+                                        "Conflit horaire : ce passager a déjà réservé le voyage #" + existant.getCodevoyage()
+                                      + " le " + existant.getDateDepart() + " à " + existant.getDebut().toLocalTime()
+                                      + " (durée " + existant.getDuree() + " jour(s)).");
+                            }
                         }
-                        capacite = rs.getInt(1);
                     }
                 }
 
-                // 3. Nombre réel d'inscrits (calculé, jamais stocké)
-                int inscrits;
-                try (PreparedStatement ps = con.prepareStatement(sqlNbInscrits)) {
+                // 3. Capacité du bus (nombre réel d'inscrits)
+                try (PreparedStatement ps = con.prepareStatement("SELECT COUNT(*) FROM Effectuer WHERE codevoyage = ?")) {
                     ps.setInt(1, codeVoyage);
                     try (ResultSet rs = ps.executeQuery()) {
                         rs.next();
-                        inscrits = rs.getInt(1);
+                        if (rs.getInt(1) >= capacite) {
+                            throw new ReservationRefuseeException(
+                                    "Ce voyage est complet (" + capacite + "/" + capacite + " places occupées).");
+                        }
                     }
-                }
-                if (inscrits >= capacite) {
-                    throw new ReservationRefuseeException("Ce voyage est complet, aucune place disponible.");
                 }
 
                 // 4. Insérer la réservation
-                try (PreparedStatement ps = con.prepareStatement(sqlInsert)) {
+                try (PreparedStatement ps = con.prepareStatement("INSERT INTO Effectuer (num, codevoyage) VALUES (?, ?)")) {
                     ps.setInt(1, numPassager);
                     ps.setInt(2, codeVoyage);
                     ps.executeUpdate();
                 }
 
                 con.commit();
-            } catch (SQLException e) {
+            } catch (SQLException | ReservationRefuseeException e) {
                 con.rollback();
                 throw e;
             }
         }
     }
 
-    /**
-     * Annule une réservation (supprime la ligne de Effectuer).
-     * Le nombre d'inscrits étant calculé, il n'y a rien d'autre à mettre à jour.
-     */
+    // Annule une réservation (supprime la ligne de Effectuer)
     public void supprimer(int numPassager, int codeVoyage) throws SQLException {
-        String sqlDelete = "DELETE FROM Effectuer WHERE num = ? AND codevoyage = ?";
         try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement(sqlDelete)) {
+             PreparedStatement ps = con.prepareStatement("DELETE FROM Effectuer WHERE num = ? AND codevoyage = ?")) {
             ps.setInt(1, numPassager);
             ps.setInt(2, codeVoyage);
             ps.executeUpdate();
         }
     }
 
-    /**
-     * Vérifie si un passager a déjà réservé ce voyage.
-     */
+    // Vérifie si un passager a déjà réservé ce voyage
     public boolean existe(int numPassager, int codeVoyage) throws SQLException {
-        String sql = "SELECT 1 FROM Effectuer WHERE num = ? AND codevoyage = ?";
         try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
+             PreparedStatement ps = con.prepareStatement("SELECT 1 FROM Effectuer WHERE num = ? AND codevoyage = ?")) {
             ps.setInt(1, numPassager);
             ps.setInt(2, codeVoyage);
             try (ResultSet rs = ps.executeQuery()) {
@@ -123,48 +148,38 @@ public class ReservationDAO {
         }
     }
 
-    /**
-     * Liste toutes les réservations avec jointure complète Passager + Voyage + Bus.
-     */
-    public List<Reservation> lister() throws SQLException {
-        List<Reservation> liste = new ArrayList<>();
-        String sql = "SELECT p.num, p.nom, p.prenom, p.adresse, p.telephone, "
-                   + "v.codevoyage, v.datedepart, v.duree, (SELECT COUNT(*) FROM Effectuer ec WHERE ec.codevoyage = v.codevoyage) AS nbpersonneInscrite, v.heuredepart, v.prix, "
-                   + "b.matricule, b.marque, b.modele, b.nbplaces, b.etat "
-                   + "FROM Effectuer e "
-                   + "JOIN Passager p ON e.num = p.num "
-                   + "JOIN Voyage v ON e.codevoyage = v.codevoyage "
-                   + "JOIN Bus b ON v.matricule = b.matricule "
-                   + "ORDER BY v.datedepart DESC, v.heuredepart, p.nom";
-
+    // Nombre de passagers inscrits sur un voyage
+    public int compterParVoyage(int codeVoyage) throws SQLException {
         try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                liste.add(creer(con, rs));
+             PreparedStatement ps = con.prepareStatement("SELECT COUNT(*) FROM Effectuer WHERE codevoyage = ?")) {
+            ps.setInt(1, codeVoyage);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getInt(1);
             }
         }
-        return liste;
     }
 
-    /**
-     * Liste les réservations d'un voyage spécifique.
-     */
-    public List<Reservation> listerParVoyage(int codeVoyage) throws SQLException {
-        List<Reservation> liste = new ArrayList<>();
-        String sql = "SELECT p.num, p.nom, p.prenom, p.adresse, p.telephone, "
-                   + "v.codevoyage, v.datedepart, v.duree, (SELECT COUNT(*) FROM Effectuer ec WHERE ec.codevoyage = v.codevoyage) AS nbpersonneInscrite, v.heuredepart, v.prix, "
-                   + "b.matricule, b.marque, b.modele, b.nbplaces, b.etat "
-                   + "FROM Effectuer e "
-                   + "JOIN Passager p ON e.num = p.num "
-                   + "JOIN Voyage v ON e.codevoyage = v.codevoyage "
-                   + "JOIN Bus b ON v.matricule = b.matricule "
-                   + "WHERE v.codevoyage = ? "
-                   + "ORDER BY p.nom, p.prenom";
+    // Toutes les réservations (jointure Passager + Voyage + Bus)
+    public List<Reservation> lister() throws SQLException {
+        return executer(SELECT_RESERVATION + "ORDER BY v.datedepart DESC, v.heuredepart, p.nom", null);
+    }
 
+    public List<Reservation> listerParVoyage(int codeVoyage) throws SQLException {
+        return executer(SELECT_RESERVATION + "WHERE v.codevoyage = ? ORDER BY p.nom, p.prenom", codeVoyage);
+    }
+
+    public List<Reservation> listerParPassager(int numPassager) throws SQLException {
+        return executer(SELECT_RESERVATION + "WHERE p.num = ? ORDER BY v.datedepart DESC, v.heuredepart", numPassager);
+    }
+
+    private List<Reservation> executer(String sql, Integer parametre) throws SQLException {
+        List<Reservation> liste = new ArrayList<>();
         try (Connection con = ConnexionDB.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setInt(1, codeVoyage);
+            if (parametre != null) {
+                ps.setInt(1, parametre);
+            }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     liste.add(creer(con, rs));

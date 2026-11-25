@@ -44,31 +44,26 @@ public class PassagerDAO {
         }
     }
 
-    // Supprime le passager. Le compteur n'est décrémenté que pour les voyages
-    // qui ne sont pas encore terminés : les voyages terminés conservent leur historique.
+    // Le nombre d'inscrits d'un voyage est calculé (COUNT sur Effectuer) : il n'y a aucun compteur à mettre à jour.
     public void supprimer(int num) throws SQLException {
-        String sqlMajCompteurs =
-                "UPDATE Voyage v JOIN Effectuer e ON e.codevoyage = v.codevoyage "
-              + "SET v.nbpersonneInscrite = GREATEST(v.nbpersonneInscrite - 1, 0) "
-              + "WHERE e.num = ? "
-              + "AND TIMESTAMPADD(DAY, v.duree, TIMESTAMP(v.datedepart, v.heuredepart)) >= NOW()";
-        String sqlDelete = "DELETE FROM Passager WHERE num = ?";
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement("DELETE FROM Passager WHERE num = ?")) {
+            ps.setInt(1, num);
+            ps.executeUpdate();
+        }
+    }
 
-        try (Connection con = ConnexionDB.getConnection()) {
-            con.setAutoCommit(false);
-            try {
-                try (PreparedStatement ps = con.prepareStatement(sqlMajCompteurs)) {
-                    ps.setInt(1, num);
-                    ps.executeUpdate();
-                }
-                try (PreparedStatement ps = con.prepareStatement(sqlDelete)) {
-                    ps.setInt(1, num);
-                    ps.executeUpdate();
-                }
-                con.commit();
-            } catch (SQLException e) {
-                con.rollback();
-                throw e;
+    // Vrai si un passager avec le même nom, prénom et téléphone existe déjà (insensible à la casse)
+    public Passager trouverDoublon(String nom, String prenom, String telephone) throws SQLException {
+        String sql = "SELECT * FROM Passager WHERE LOWER(TRIM(nom)) = LOWER(?) AND LOWER(TRIM(prenom)) = LOWER(?) "
+                   + "AND TRIM(COALESCE(telephone, '')) = ? LIMIT 1";
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, nom.trim());
+            ps.setString(2, prenom.trim());
+            ps.setString(3, telephone == null ? "" : telephone.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? creer(rs) : null;
             }
         }
     }

@@ -21,7 +21,6 @@ import ui.Composants;
 import ui.Theme;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -35,7 +34,7 @@ public class VoyageView extends VBox {
     private final BusLogique busLogique = new BusLogique();
     private final DestinationLogique destinationLogique = new DestinationLogique();
     private final TableView<Voyage> tableVoyages = new TableView<>();
-    private final TextField champRecherche = Composants.champRecherche("Code, code dest, date, heure ou matricule...");
+    private final TextField champRecherche = Composants.champRecherche("Code, ville, date, heure ou matricule...");
 
     public VoyageView() {
         super(18);
@@ -189,25 +188,14 @@ public class VoyageView extends VBox {
                 double prix = Double.parseDouble(prixField.getText().trim());
                 Bus busSelectionne = busCombo.getValue();
 
-                if (destSelectionnee == null || date == null || duree <= 0 || prix < 0 || busSelectionne == null) {
+                if (destSelectionnee == null || date == null || busSelectionne == null) {
                     afficherErreur(Alert.AlertType.WARNING, "Champs invalides", "Veuillez remplir correctement tous les champs du voyage.");
                     return;
                 }
 
-                if (LocalDateTime.of(date, heure).isBefore(LocalDateTime.now())) {
-                    afficherErreur(Alert.AlertType.WARNING, "Date invalide",
-                            "La date et l'heure de départ sont déjà passées : impossible de créer ce voyage.");
-                    return;
-                }
-
-                if (!voyageLogique.estBusDisponible(busSelectionne.getMatricule(), date, heure, duree)) {
-                    afficherErreur(Alert.AlertType.WARNING, "Bus indisponible",
-                            "Le bus " + busSelectionne.getMatricule() + " est déjà affecté à un autre voyage sur ce créneau horaire.");
-                    return;
-                }
-
-                if (voyageLogique.ajouterVoyage(date, heure, duree, prix, busSelectionne.getMatricule(),
-                        Collections.singletonList(destSelectionnee))) {
+                String erreur = voyageLogique.ajouterVoyage(date, heure, duree, prix, busSelectionne.getMatricule(),
+                        Collections.singletonList(destSelectionnee));
+                if (erreur == null) {
                     rafraichirTableau();
                     destCombo.getSelectionModel().clearSelection();
                     heureField.clear();
@@ -215,7 +203,7 @@ public class VoyageView extends VBox {
                     prixField.clear();
                     busCombo.getSelectionModel().clearSelection();
                 } else {
-                    afficherErreur(Alert.AlertType.ERROR, "Erreur", "Échec de l'enregistrement du voyage en base de données.");
+                    afficherErreur(Alert.AlertType.WARNING, "Voyage non créé", erreur);
                 }
             } catch (DateTimeParseException ex) {
                 afficherErreur(Alert.AlertType.WARNING, "Heure invalide", "Format d'heure attendu : HH:mm (ex: 08:30).");

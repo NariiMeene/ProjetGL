@@ -2,6 +2,7 @@ package Logique;
 
 import DAO.ReservationDAO;
 import DAO.VoyageDAO;
+import Modeles.Bus;
 import Modeles.Destination;
 import Modeles.Voyage;
 
@@ -11,9 +12,13 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 public class VoyageLogique {
+
+    private static final Logger LOGGER = Logger.getLogger(VoyageLogique.class.getName());
 
     private final VoyageDAO voyageDAO = new VoyageDAO();
     private final ReservationDAO reservationDAO = new ReservationDAO();
@@ -23,7 +28,7 @@ public class VoyageLogique {
         try {
             return voyageDAO.lister();
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de lister les voyages", e);
             return new ArrayList<>();
         }
     }
@@ -42,14 +47,18 @@ public class VoyageLogique {
         LocalDateTime debutNouv = LocalDateTime.of(dateDepart, heureDepart);
         LocalDateTime finNouv = debutNouv.plusDays(duree);
 
-        for (Voyage v : getTousLesVoyages()) {
-            if (v.getMatricule() != null && v.getMatricule().equalsIgnoreCase(matricule.trim())
-                    && v.getDebut() != null
-                    && Voyage.creneauxSeChevauchent(debutNouv, finNouv, v.getDebut(), v.getFin())) {
-                return false; // Le bus est déjà en voyage sur ce créneau
+        try {
+            for (Voyage v : voyageDAO.listerParBus(matricule.trim())) {
+                if (v.getDebut() != null
+                        && Voyage.creneauxSeChevauchent(debutNouv, finNouv, v.getDebut(), v.getFin())) {
+                    return false; // Le bus est déjà en voyage sur ce créneau
+                }
             }
+            return true;
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Impossible de vérifier la disponibilité du bus " + matricule, e);
+            return false;
         }
-        return true;
     }
 
     public List<Voyage> rechercherVoyages(String requete) {
@@ -61,56 +70,61 @@ public class VoyageLogique {
 
         return tous.stream()
                 .filter(v -> String.valueOf(v.getCodevoyage()).contains(r)
-                        || (v.getCodeDest() != null && v.getCodeDest().toLowerCase().contains(r))
+                        || v.getNomsVilles().toLowerCase().contains(r)
                         || (v.getDateDepart() != null && v.getDateDepart().toString().contains(r))
                         || (v.getHeureDepart() != null && v.getHeureDepart().toString().contains(r))
                         || (v.getMatricule() != null && v.getMatricule().toLowerCase().contains(r)))
                 .collect(Collectors.toList());
     }
 
-    public boolean ajouterVoyage(LocalDate dateDepart, LocalTime heureDepart, int duree, double prix, String matricule, List<Destination> destinations) {
-        if (!AuthentificationLogique.estAdminConnecte() || dateDepart == null || heureDepart == null || duree <= 0 || prix < 0
+    // Ajoute un voyage (retourne null si succès, sinon le message d'erreur)
+    public String ajouterVoyage(LocalDate dateDepart, LocalTime heureDepart, int duree, double prix,
+                                String matricule, List<Destination> destinations) {
+        if (!AuthentificationLogique.estAdminConnecte()) {
+            return "Accès refusé : action réservée à l'administrateur.";
+        }
+        if (dateDepart == null || heureDepart == null || duree <= 0 || prix < 0
                 || matricule == null || matricule.trim().isEmpty()
                 || destinations == null || destinations.isEmpty()) {
-            return false;
+            return "Veuillez remplir correctement tous les champs du voyage.";
         }
-        // Règle métier : un bus en maintenance ne peut pas recevoir un nouveau voyage
-        boolean busEnService = busLogique.getTousLesBus().stream()
-                .anyMatch(b -> b.getMatricule() != null
-                        && b.getMatricule().equalsIgnoreCase(matricule.trim())
-                        && "En service".equalsIgnoreCase(b.getEtat()));
-        if (!busEnService) {
-            return false;
+        // Règle métier : le bus doit exister et être en service (pas de voyage sur un bus en maintenance)
+        Bus bus = busLogique.trouverBus(matricule);
+        if (bus == null) {
+            return "Le bus " + matricule.trim() + " est introuvable.";
+        }
+        if (!"En service".equalsIgnoreCase(bus.getEtat())) {
+            return "Le bus " + bus.getMatricule() + " est en maintenance : il ne peut pas recevoir de voyage.";
         }
         // Règle métier : pas de voyage dans le passé
         if (LocalDateTime.of(dateDepart, heureDepart).isBefore(LocalDateTime.now())) {
-            return false;
+            return "La date et l'heure de départ sont déjà passées : impossible de créer ce voyage.";
         }
-        if (!estBusDisponible(matricule, dateDepart, heureDepart, duree)) {
-            return false;
+        if (!estBusDisponible(bus.getMatricule(), dateDepart, heureDepart, duree)) {
+            return "Le bus " + bus.getMatricule() + " est déjà affecté à un autre voyage sur ce créneau horaire.";
         }
 
         try {
-            Voyage nouveauVoyage = new Voyage(0, dateDepart, heureDepart, duree, prix, 0, null);
-            nouveauVoyage.setMatricule(matricule.trim());
-
+            Voyage nouveauVoyage = new Voyage(0, dateDepart, heureDepart, duree, prix, 0, bus);
             List<Integer> codesDestinations = destinations.stream()
                     .map(Destination::getCode)
                     .collect(Collectors.toList());
 
-            return voyageDAO.ajouter(nouveauVoyage, codesDestinations) > 0;
+            return voyageDAO.ajouter(nouveauVoyage, codesDestinations) > 0
+                    ? null
+                    : "Échec de l'enregistrement du voyage.";
         } catch (SQLException e) {
-            e.printStackTrace();
-            return false;
+            LOGGER.log(Level.SEVERE, "Impossible d'enregistrer le voyage", e);
+            return "Échec de l'enregistrement du voyage en base de données.";
         }
     }
 
     // Nombre de réservations d'un voyage
     public int compterReservations(int codeVoyage) {
         try {
-            return reservationDAO.listerParVoyage(codeVoyage).size();
+            return reservationDAO.compterParVoyage(codeVoyage);
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de compter les réservations du voyage " + codeVoyage, e);
             return 0;
         }
     }
@@ -130,15 +144,15 @@ public class VoyageLogique {
             return "Le voyage #" + voyage.getCodevoyage()
                     + " est en cours : il ne peut pas être supprimé avant son arrivée.";
         }
-        if (voyage.estTermine()) {
-        return "Le voyage #" + voyage.getCodevoyage()
-                + " est terminé : il ne peut pas être supprimé afin de conserver l'historique et le chiffre d'affaires.";
-    }
+            if (voyage.estTermine()) {
+            return "Le voyage #" + voyage.getCodevoyage()
+                    + " est terminé : il ne peut pas être supprimé afin de conserver l'historique et le chiffre d'affaires.";
+        }
         try {
             voyageDAO.supprimer(voyage.getCodevoyage());
             return null; // Succès
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de supprimer le voyage " + voyage.getCodevoyage(), e);
             return "Impossible de supprimer ce voyage en base de données.";
         }
     }

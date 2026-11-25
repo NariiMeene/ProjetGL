@@ -35,6 +35,18 @@ public class UtilisateurDAO {
         }
     }
 
+    // Vrai si le login est déjà pris par un autre compte (idAIgnorer = 0 pour une création)
+    public boolean existeLogin(String login, int idAIgnorer) throws SQLException {
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT 1 FROM Utilisateur WHERE LOWER(login) = LOWER(?) AND id <> ?")) {
+            ps.setString(1, login);
+            ps.setInt(2, idAIgnorer);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     public int ajouter(Utilisateur u) throws SQLException {
         String sql = "INSERT INTO Utilisateur (login, motdepasse, role) VALUES (?, ?, ?)";
         try (Connection con = ConnexionDB.getConnection();

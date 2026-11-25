@@ -37,6 +37,16 @@ public class DestinationDAO {
         }
     }
 
+    public boolean existe(String nomVille) throws SQLException {
+        try (Connection con = ConnexionDB.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT 1 FROM Destination WHERE LOWER(TRIM(nomville)) = LOWER(?)")) {
+            ps.setString(1, nomVille.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     // Échoue si la destination est utilisée par un voyage (clé étrangère)
     public void supprimer(int code) throws SQLException {
         try (Connection con = ConnexionDB.getConnection();

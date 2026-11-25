@@ -17,7 +17,6 @@ public class Voyage {
     private int duree;
     private double prix;
     private int nbpersonneInscrite;
-    private String matricule;
     private Bus bus;
     private List<Destination> destinations = new ArrayList<>();
 
@@ -30,7 +29,6 @@ public class Voyage {
         this.prix = prix;
         this.nbpersonneInscrite = nbpersonneInscrite;
         this.bus = bus;
-        this.matricule = bus != null ? bus.getMatricule() : null;
     }
 
     public int calculerPlaceDisponible() {
@@ -108,21 +106,11 @@ public class Voyage {
     public int getNbpersonneInscrite() { return nbpersonneInscrite; }
     public void setNbpersonneInscrite(int nbpersonneInscrite) { this.nbpersonneInscrite = nbpersonneInscrite; }
 
-    public String getMatricule() {
-        if (matricule != null && !matricule.isEmpty()) {
-            return matricule;
-        }
-        return bus != null ? bus.getMatricule() : null;
-    }
-    public void setMatricule(String matricule) { this.matricule = matricule; }
+    // Le matricule vient uniquement du bus (une seule source de vérité)
+    public String getMatricule() { return bus != null ? bus.getMatricule() : null; }
 
     public Bus getBus() { return bus; }
-    public void setBus(Bus bus) {
-        this.bus = bus;
-        if (bus != null) {
-            this.matricule = bus.getMatricule();
-        }
-    }
+    public void setBus(Bus bus) { this.bus = bus; }
 
     public List<Destination> getDestinations() {
         return destinations;
@@ -138,6 +126,16 @@ public class Voyage {
         }
         return destinations.stream()
                 .map(d -> String.valueOf(d.getCode()))
+                .collect(Collectors.joining(", "));
+    }
+
+    // Noms des villes du voyage (pour l'affichage et la recherche)
+    public String getNomsVilles() {
+        if (destinations == null || destinations.isEmpty()) {
+            return "-";
+        }
+        return destinations.stream()
+                .map(Destination::getNomVille)
                 .collect(Collectors.joining(", "));
     }
 

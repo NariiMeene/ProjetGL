@@ -7,9 +7,13 @@ import Modeles.Reservation;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 public class PassagerLogique {
+
+    private static final Logger LOGGER = Logger.getLogger(PassagerLogique.class.getName());
 
     private final PassagerDAO passagerDAO = new PassagerDAO();
     private final ReservationDAO reservationDAO = new ReservationDAO();
@@ -18,7 +22,7 @@ public class PassagerLogique {
         try {
             return passagerDAO.lister();
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de lister les passagers", e);
             return new ArrayList<>();
         }
     }
@@ -31,17 +35,14 @@ public class PassagerLogique {
         }
         String tel = telephone != null ? telephone.trim() : "";
 
-        // Règle métier : pas de doublon (même nom, même prénom et même téléphone)
-        for (Passager p : getTousLesPassagers()) {
-            if (p.getNom() != null && p.getNom().trim().equalsIgnoreCase(nom.trim())
-                    && p.getPrenom() != null && p.getPrenom().trim().equalsIgnoreCase(prenom.trim())
-                    && (p.getTelephone() != null ? p.getTelephone().trim() : "").equals(tel)) {
-                return "Ce passager existe déjà (n° " + p.getNum() + ") : "
-                        + p.getNom() + " " + p.getPrenom() + ".";
-            }
-        }
-
         try {
+            // Règle métier : pas de doublon (même nom, même prénom et même téléphone)
+            Passager doublon = passagerDAO.trouverDoublon(nom, prenom, tel);
+            if (doublon != null) {
+                return "Ce passager existe déjà (n° " + doublon.getNum() + ") : "
+                        + doublon.getNom() + " " + doublon.getPrenom() + ".";
+            }
+
             Passager nouveau = new Passager(
                     0,
                     nom.trim(),
@@ -54,7 +55,7 @@ public class PassagerLogique {
             }
             return null; // Succès
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible d'enregistrer le passager", e);
             return "Erreur lors de l'enregistrement du passager en base de données.";
         }
     }
@@ -69,8 +70,7 @@ public class PassagerLogique {
             // - voyages terminés : on conserve l'historique (et le chiffre d'affaires) intact.
             long aVenir = 0;
             long passees = 0;
-            for (Reservation r : reservationDAO.lister()) {
-                if (r.getNumPassager() != passager.getNum()) continue;
+            for (Reservation r : reservationDAO.listerParPassager(passager.getNum())) {
                 if (r.getVoyage() == null || !r.getVoyage().estTermine()) {
                     aVenir++;
                 } else {
@@ -88,7 +88,7 @@ public class PassagerLogique {
             passagerDAO.supprimer(passager.getNum());
             return null; // Succès
         } catch (SQLException e) {
-            e.printStackTrace();
+            LOGGER.log(Level.SEVERE, "Impossible de supprimer le passager", e);
             return "Impossible de supprimer ce passager en base de données.";
         }
     }
