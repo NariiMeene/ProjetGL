@@ -38,9 +38,16 @@ public class DestinationDAO {
     }
 
     public boolean existe(String nomVille) throws SQLException {
+        return existe(nomVille, 0);
+    }
+
+    // Même contrôle en ignorant une destination (modification : on ne se compare pas à soi-même ; 0 = aucune)
+    public boolean existe(String nomVille, int codeAIgnorer) throws SQLException {
         try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement("SELECT 1 FROM Destination WHERE LOWER(TRIM(nomville)) = LOWER(?)")) {
+             PreparedStatement ps = con.prepareStatement(
+                     "SELECT 1 FROM Destination WHERE LOWER(TRIM(nomville)) = LOWER(?) AND code <> ?")) {
             ps.setString(1, nomVille.trim());
+            ps.setInt(2, codeAIgnorer);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next();
             }

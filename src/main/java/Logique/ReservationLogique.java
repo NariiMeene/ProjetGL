@@ -89,6 +89,45 @@ public class ReservationLogique {
         }
     }
 
+    // Change le voyage d'une réservation (retourne null si succès, sinon le message d'erreur).
+    // Les contrôles (doublon, conflit horaire, capacité) sont faits par le DAO, dans la transaction.
+    public String modifierReservation(Reservation reservation, Voyage nouveauVoyage) {
+        if (!AuthentificationLogique.estConnecte()) {
+            return "Accès refusé : vous devez être connecté.";
+        }
+        if (reservation == null) return "Aucune réservation sélectionnée.";
+        if (nouveauVoyage == null) return "Veuillez sélectionner le nouveau voyage.";
+
+        // Règle métier : on ne modifie pas la réservation d'un voyage déjà parti
+        if (reservation.getVoyage() != null && reservation.getVoyage().estParti()) {
+            return "Ce voyage est déjà parti : la réservation ne peut plus être modifiée.";
+        }
+        // Règle métier : on ne peut pas passer sur un voyage déjà parti
+        if (nouveauVoyage.estParti()) {
+            return "Le nouveau voyage est déjà parti : la réservation est impossible.";
+        }
+        if (nouveauVoyage.getCodevoyage() == reservation.getCodeVoyage()) {
+            return "Veuillez choisir un voyage différent de l'actuel.";
+        }
+
+        try {
+            reservationDAO.modifier(reservation.getNumPassager(), reservation.getCodeVoyage(),
+                    nouveauVoyage.getCodevoyage());
+            reservation.setVoyage(nouveauVoyage);
+            nouveauVoyage.setNbpersonneInscrite(reservationDAO.compterParVoyage(nouveauVoyage.getCodevoyage()));
+            return null;
+        } catch (ReservationDAO.ReservationRefuseeException e) {
+            // Refus métier (complet, conflit horaire, doublon...) : le message est destiné à l'utilisateur
+            return e.getMessage();
+        } catch (SQLIntegrityConstraintViolationException e) {
+            LOGGER.log(Level.WARNING, "Contrainte d'intégrité lors de la modification de la réservation", e);
+            return "Modification impossible : ce passager est déjà inscrit sur ce voyage, ou le voyage n'existe plus.";
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Impossible de modifier la réservation", e);
+            return "Impossible de modifier cette réservation en base de données.";
+        }
+    }
+
     // Recherche rapide par passager, téléphone, code voyage ou matricule bus
     public List<Reservation> rechercherReservations(String requete) {
         List<Reservation> toutes = getToutesLesReservations();

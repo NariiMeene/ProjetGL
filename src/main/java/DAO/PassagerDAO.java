@@ -55,13 +55,19 @@ public class PassagerDAO {
 
     // Vrai si un passager avec le même nom, prénom et téléphone existe déjà (insensible à la casse)
     public Passager trouverDoublon(String nom, String prenom, String telephone) throws SQLException {
+        return trouverDoublon(nom, prenom, telephone, 0);
+    }
+
+    // Même contrôle en ignorant un passager (modification : on ne se compare pas à soi-même ; 0 = aucun)
+    public Passager trouverDoublon(String nom, String prenom, String telephone, int numAIgnorer) throws SQLException {
         String sql = "SELECT * FROM Passager WHERE LOWER(TRIM(nom)) = LOWER(?) AND LOWER(TRIM(prenom)) = LOWER(?) "
-                   + "AND TRIM(COALESCE(telephone, '')) = ? LIMIT 1";
+                   + "AND TRIM(COALESCE(telephone, '')) = ? AND num <> ? LIMIT 1";
         try (Connection con = ConnexionDB.getConnection();
              PreparedStatement ps = con.prepareStatement(sql)) {
             ps.setString(1, nom.trim());
             ps.setString(2, prenom.trim());
             ps.setString(3, telephone == null ? "" : telephone.trim());
+            ps.setInt(4, numAIgnorer);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? creer(rs) : null;
             }

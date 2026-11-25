@@ -126,6 +126,129 @@ public class ReservationDAO {
         }
     }
 
+    /**
+     * Déplace la réservation d'un passager vers un autre voyage, dans une seule transaction qui refait les mêmes
+     * contrôles qu'à l'ajout : le passager et le nouveau voyage sont verrouillés (FOR UPDATE), puis sont vérifiés
+     * la réservation d'origine, l'absence de doublon, le conflit horaire du passager (sans compter le voyage qu'il
+     * quitte) et la capacité du bus du nouveau voyage.
+     */
+    public void modifier(int numPassager, int ancienCodeVoyage, int nouveauCodeVoyage)
+            throws SQLException, ReservationRefuseeException {
+        try (Connection con = ConnexionDB.getConnection()) {
+            con.setAutoCommit(false);
+            con.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            try {
+                // 1. Verrouiller le passager puis le nouveau voyage (même ordre que l'ajout : pas d'interblocage)
+                try (PreparedStatement ps = con.prepareStatement("SELECT num FROM Passager WHERE num = ? FOR UPDATE")) {
+                    ps.setInt(1, numPassager);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new ReservationRefuseeException("Passager introuvable (n° : " + numPassager + ").");
+                        }
+                    }
+                }
+
+                Voyage nouveau;
+                int capacite;
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT v.datedepart, v.heuredepart, v.duree, b.nbplaces "
+                      + "FROM Voyage v JOIN Bus b ON v.matricule = b.matricule "
+                      + "WHERE v.codevoyage = ? FOR UPDATE")) {
+                    ps.setInt(1, nouveauCodeVoyage);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new ReservationRefuseeException(
+                                    "Voyage introuvable ou sans bus valide (code : " + nouveauCodeVoyage + ").");
+                        }
+                        nouveau = new Voyage(nouveauCodeVoyage,
+                                ConversionDates.versLocalDate(rs.getDate("datedepart")),
+                                ConversionDates.versLocalTime(rs.getTime("heuredepart")),
+                                rs.getInt("duree"), 0, 0, null);
+                        capacite = rs.getInt("nbplaces");
+                    }
+                }
+
+                // 2. La réservation d'origine doit encore exister
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT 1 FROM Effectuer WHERE num = ? AND codevoyage = ?")) {
+                    ps.setInt(1, numPassager);
+                    ps.setInt(2, ancienCodeVoyage);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new ReservationRefuseeException("Cette réservation n'existe plus.");
+                        }
+                    }
+                }
+
+                // 3. Le passager ne doit pas être déjà inscrit sur le nouveau voyage
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT 1 FROM Effectuer WHERE num = ? AND codevoyage = ?")) {
+                    ps.setInt(1, numPassager);
+                    ps.setInt(2, nouveauCodeVoyage);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            throw new ReservationRefuseeException(
+                                    "Ce passager est déjà inscrit sur le voyage #" + nouveauCodeVoyage + ".");
+                        }
+                    }
+                }
+
+                // 4. Conflit horaire avec les AUTRES voyages du passager (celui qu'il quitte ne compte pas)
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT v.codevoyage, v.datedepart, v.heuredepart, v.duree "
+                      + "FROM Effectuer e JOIN Voyage v ON e.codevoyage = v.codevoyage "
+                      + "WHERE e.num = ? AND e.codevoyage <> ?")) {
+                    ps.setInt(1, numPassager);
+                    ps.setInt(2, ancienCodeVoyage);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            Voyage existant = new Voyage(rs.getInt("codevoyage"),
+                                    ConversionDates.versLocalDate(rs.getDate("datedepart")),
+                                    ConversionDates.versLocalTime(rs.getTime("heuredepart")),
+                                    rs.getInt("duree"), 0, 0, null);
+                            if (nouveau.chevauche(existant)) {
+                                throw new ReservationRefuseeException(
+                                        "Conflit horaire : ce passager a déjà réservé le voyage #" + existant.getCodevoyage()
+                                      + " le " + existant.getDateDepart() + " à " + existant.getDebut().toLocalTime()
+                                      + " (durée " + existant.getDuree() + " jour(s)).");
+                            }
+                        }
+                    }
+                }
+
+                // 5. Capacité du bus du nouveau voyage (nombre réel d'inscrits)
+                try (PreparedStatement ps = con.prepareStatement("SELECT COUNT(*) FROM Effectuer WHERE codevoyage = ?")) {
+                    ps.setInt(1, nouveauCodeVoyage);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        if (rs.getInt(1) >= capacite) {
+                            throw new ReservationRefuseeException(
+                                    "Ce voyage est complet (" + capacite + "/" + capacite + " places occupées).");
+                        }
+                    }
+                }
+
+                // 6. Déplacer la réservation
+                int lignes;
+                try (PreparedStatement ps = con.prepareStatement(
+                        "UPDATE Effectuer SET codevoyage = ? WHERE num = ? AND codevoyage = ?")) {
+                    ps.setInt(1, nouveauCodeVoyage);
+                    ps.setInt(2, numPassager);
+                    ps.setInt(3, ancienCodeVoyage);
+                    lignes = ps.executeUpdate();
+                }
+                if (lignes == 0) {
+                    throw new ReservationRefuseeException("Cette réservation n'existe plus.");
+                }
+
+                con.commit();
+            } catch (SQLException | ReservationRefuseeException e) {
+                con.rollback();
+                throw e;
+            }
+        }
+    }
+
     // Annule une réservation (supprime la ligne de Effectuer)
     public void supprimer(int numPassager, int codeVoyage) throws SQLException {
         try (Connection con = ConnexionDB.getConnection();

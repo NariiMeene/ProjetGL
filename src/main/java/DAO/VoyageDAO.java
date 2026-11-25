@@ -107,17 +107,140 @@ public class VoyageDAO {
         }
     }
 
-    public void modifier(Voyage v) throws SQLException {
-        String sql = "UPDATE Voyage SET datedepart = ?, duree = ?, heuredepart = ?, prix = ?, matricule = ? WHERE codevoyage = ?";
-        try (Connection con = ConnexionDB.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setDate(1, ConversionDates.versSql(v.getDateDepart()));
-            ps.setInt(2, v.getDuree());
-            ps.setTime(3, ConversionDates.versSql(v.getHeureDepart()));
-            ps.setDouble(4, v.getPrix());
-            ps.setString(5, v.getMatricule());
-            ps.setInt(6, v.getCodevoyage());
-            ps.executeUpdate();
+    /**
+     * Exception métier : la modification du voyage est refusée (voyage ou bus introuvable, créneau du bus pris,
+     * capacité insuffisante, conflit horaire d'un passager inscrit).
+     * Ce n'est pas une erreur SQL ; son message peut être affiché tel quel à l'utilisateur.
+     */
+    public static class ModificationRefuseeException extends Exception {
+        public ModificationRefuseeException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Modifie le voyage et ses destinations dans une seule transaction. Le voyage et le bus sont verrouillés
+     * (FOR UPDATE) puis sont revérifiés : disponibilité du bus sur le nouveau créneau, capacité du bus par rapport
+     * aux passagers déjà inscrits, et conflit horaire de ces passagers avec leurs autres voyages.
+     */
+    public void modifier(Voyage v, List<Integer> codesDestinations) throws SQLException, ModificationRefuseeException {
+        if (codesDestinations == null || codesDestinations.isEmpty()) {
+            throw new IllegalArgumentException("Un voyage doit avoir au moins une destination");
+        }
+        try (Connection con = ConnexionDB.getConnection()) {
+            con.setAutoCommit(false);
+            con.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            try {
+                // 1. Verrouiller le voyage
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT codevoyage FROM Voyage WHERE codevoyage = ? FOR UPDATE")) {
+                    ps.setInt(1, v.getCodevoyage());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new ModificationRefuseeException("Voyage introuvable (code : " + v.getCodevoyage() + ").");
+                        }
+                    }
+                }
+
+                // 2. Verrouiller le bus et lire sa capacité
+                int capacite;
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT nbplaces FROM Bus WHERE matricule = ? FOR UPDATE")) {
+                    ps.setString(1, v.getMatricule());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new ModificationRefuseeException("Le bus " + v.getMatricule() + " est introuvable.");
+                        }
+                        capacite = rs.getInt(1);
+                    }
+                }
+
+                // 3. Le bus ne doit pas être pris par un AUTRE voyage sur le nouveau créneau
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT datedepart, heuredepart, duree FROM Voyage WHERE matricule = ? AND codevoyage <> ?")) {
+                    ps.setString(1, v.getMatricule());
+                    ps.setInt(2, v.getCodevoyage());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            Voyage autre = new Voyage(0,
+                                    ConversionDates.versLocalDate(rs.getDate("datedepart")),
+                                    ConversionDates.versLocalTime(rs.getTime("heuredepart")),
+                                    rs.getInt("duree"), 0, 0, null);
+                            if (v.chevauche(autre)) {
+                                throw new ModificationRefuseeException("Le bus " + v.getMatricule()
+                                        + " est déjà affecté à un autre voyage sur ce créneau horaire.");
+                            }
+                        }
+                    }
+                }
+
+                // 4. La capacité du bus doit couvrir les passagers déjà inscrits
+                try (PreparedStatement ps = con.prepareStatement("SELECT COUNT(*) FROM Effectuer WHERE codevoyage = ?")) {
+                    ps.setInt(1, v.getCodevoyage());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        rs.next();
+                        int inscrits = rs.getInt(1);
+                        if (inscrits > capacite) {
+                            throw new ModificationRefuseeException("Capacité insuffisante : le bus " + v.getMatricule()
+                                    + " a " + capacite + " place(s) pour " + inscrits + " passager(s) inscrit(s).");
+                        }
+                    }
+                }
+
+                // 5. Aucun passager inscrit ne doit se retrouver en conflit avec un autre de ses voyages
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT e.num, w.codevoyage, w.datedepart, w.heuredepart, w.duree "
+                      + "FROM Effectuer e JOIN Voyage w ON e.codevoyage = w.codevoyage "
+                      + "WHERE e.codevoyage <> ? AND e.num IN (SELECT num FROM Effectuer WHERE codevoyage = ?)")) {
+                    ps.setInt(1, v.getCodevoyage());
+                    ps.setInt(2, v.getCodevoyage());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            Voyage autre = new Voyage(rs.getInt("codevoyage"),
+                                    ConversionDates.versLocalDate(rs.getDate("datedepart")),
+                                    ConversionDates.versLocalTime(rs.getTime("heuredepart")),
+                                    rs.getInt("duree"), 0, 0, null);
+                            if (v.chevauche(autre)) {
+                                throw new ModificationRefuseeException("Conflit horaire : le passager n° " + rs.getInt("num")
+                                        + " est déjà inscrit sur le voyage #" + autre.getCodevoyage()
+                                        + " à cette période.");
+                            }
+                        }
+                    }
+                }
+
+                // 6. Mettre à jour le voyage
+                try (PreparedStatement ps = con.prepareStatement(
+                        "UPDATE Voyage SET datedepart = ?, duree = ?, heuredepart = ?, prix = ?, matricule = ? WHERE codevoyage = ?")) {
+                    ps.setDate(1, ConversionDates.versSql(v.getDateDepart()));
+                    ps.setInt(2, v.getDuree());
+                    ps.setTime(3, ConversionDates.versSql(v.getHeureDepart()));
+                    ps.setDouble(4, v.getPrix());
+                    ps.setString(5, v.getMatricule());
+                    ps.setInt(6, v.getCodevoyage());
+                    ps.executeUpdate();
+                }
+
+                // 7. Remplacer les destinations
+                try (PreparedStatement ps = con.prepareStatement("DELETE FROM Constitue WHERE codevoyage = ?")) {
+                    ps.setInt(1, v.getCodevoyage());
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = con.prepareStatement(
+                        "INSERT INTO Constitue (codevoyage, code) VALUES (?, ?)")) {
+                    for (int c : codesDestinations) {
+                        ps.setInt(1, v.getCodevoyage());
+                        ps.setInt(2, c);
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+
+                con.commit();
+            } catch (SQLException | ModificationRefuseeException e) {
+                con.rollback();
+                throw e;
+            }
         }
     }
 

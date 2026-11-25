@@ -60,6 +60,44 @@ public class PassagerLogique {
         }
     }
 
+    // Modifie un passager (retourne null si succès, sinon le message d'erreur).
+    // L'objet passager n'est modifié qu'une fois l'enregistrement réussi.
+    public String modifierPassager(Passager passager, String nom, String prenom, String adresse, String telephone) {
+        if (!AuthentificationLogique.estConnecte()) return "Accès refusé : vous devez être connecté.";
+        if (passager == null) return "Aucun passager sélectionné.";
+        if (nom == null || nom.trim().isEmpty() || prenom == null || prenom.trim().isEmpty()) {
+            return "Veuillez renseigner au moins le nom et le prénom du passager.";
+        }
+        String tel = telephone != null ? telephone.trim() : "";
+
+        try {
+            // Règle métier : pas de doublon avec un AUTRE passager (même nom, même prénom et même téléphone)
+            Passager doublon = passagerDAO.trouverDoublon(nom, prenom, tel, passager.getNum());
+            if (doublon != null) {
+                return "Un autre passager identique existe déjà (n° " + doublon.getNum() + ") : "
+                        + doublon.getNom() + " " + doublon.getPrenom() + ".";
+            }
+
+            Passager modifie = new Passager(
+                    passager.getNum(),
+                    nom.trim(),
+                    prenom.trim(),
+                    adresse != null ? adresse.trim() : "",
+                    tel
+            );
+            passagerDAO.modifier(modifie);
+
+            passager.setNom(modifie.getNom());
+            passager.setPrenom(modifie.getPrenom());
+            passager.setAdresse(modifie.getAdresse());
+            passager.setTelephone(modifie.getTelephone());
+            return null; // Succès
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Impossible de modifier le passager " + passager.getNum(), e);
+            return "Impossible de modifier ce passager en base de données.";
+        }
+    }
+
     // Supprime un passager (retourne null si succès, sinon le message d'erreur)
     public String supprimerPassager(Passager passager) {
         if (!AuthentificationLogique.estConnecte()) return "Accès refusé : vous devez être connecté.";
@@ -67,7 +105,7 @@ public class PassagerLogique {
         try {
             // Règle métier : un passager qui a des réservations ne peut pas être supprimé.
             // - voyages à venir / en cours : il faut d'abord annuler ces réservations ;
-            // - voyages terminés : on conserve l'historique (et le chiffre d'affaires) intact.
+            // - voyages terminés : on conserve l'historique intact.
             long aVenir = 0;
             long passees = 0;
             for (Reservation r : reservationDAO.listerParPassager(passager.getNum())) {

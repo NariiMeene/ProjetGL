@@ -62,9 +62,16 @@ public class PassagersView extends VBox {
 
         TableColumn<Passager, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
+            private final Button btnModifier = Composants.boutonActionTable("Modifier");
             private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+            private final HBox conteneur = new HBox(8, btnModifier, btnSuppr);
 
             {
+                btnModifier.setOnAction(e -> {
+                    Passager p = getTableView().getItems().get(getIndex());
+                    ouvrirDialogueModification(p);
+                });
+
                 btnSuppr.setOnAction(e -> {
                     Passager p = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer le passager " + p.getNom() + " " + p.getPrenom() + " ?")) {
@@ -81,7 +88,7 @@ public class PassagersView extends VBox {
             @Override
             protected void updateItem(Void item, boolean empty) {
                 super.updateItem(item, empty);
-                setGraphic(empty ? null : btnSuppr);
+                setGraphic(empty ? null : conteneur);
             }
         });
 
@@ -126,6 +133,47 @@ public class PassagersView extends VBox {
         tablePassagers.setItems(FXCollections.observableArrayList(
                 passagerLogique.rechercherPassagers(requete)
         ));
+    }
+
+    private void ouvrirDialogueModification(Passager passager) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Modifier le passager #" + passager.getNum());
+        dialog.setHeaderText("Modification du passager #" + passager.getNum());
+
+        ButtonType btnEnregistrer = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(btnEnregistrer, ButtonType.CANCEL);
+
+        TextField nomField = new TextField(passager.getNom() != null ? passager.getNom() : "");
+        TextField prenomField = new TextField(passager.getPrenom() != null ? passager.getPrenom() : "");
+        TextField adresseField = new TextField(passager.getAdresse() != null ? passager.getAdresse() : "");
+        TextField telField = new TextField(passager.getTelephone() != null ? passager.getTelephone() : "");
+
+        GridPane grille = new GridPane();
+        grille.setHgap(10);
+        grille.setVgap(10);
+        grille.setPadding(new Insets(16));
+        grille.addRow(0, new Label("Nom :"), nomField);
+        grille.addRow(1, new Label("Prénom :"), prenomField);
+        grille.addRow(2, new Label("Adresse :"), adresseField);
+        grille.addRow(3, new Label("Téléphone :"), telField);
+
+        dialog.getDialogPane().setContent(grille);
+
+        dialog.showAndWait().ifPresent(reponse -> {
+            if (reponse == btnEnregistrer) {
+                String erreur = passagerLogique.modifierPassager(
+                        passager,
+                        nomField.getText(),
+                        prenomField.getText(),
+                        adresseField.getText(),
+                        telField.getText()
+                );
+                if (erreur != null) {
+                    afficherErreur(erreur);
+                }
+                rafraichirTableau();
+            }
+        });
     }
 
     private void afficherErreur(String message) {

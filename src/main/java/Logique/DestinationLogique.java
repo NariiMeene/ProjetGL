@@ -49,6 +49,35 @@ public class DestinationLogique {
         }
     }
 
+    // Renomme une destination (retourne null si succès, sinon le message d'erreur).
+    // L'objet destination n'est modifié qu'une fois l'enregistrement réussi.
+    public String modifierDestination(Destination destination, String nouveauNom) {
+        if (!AuthentificationLogique.estAdminConnecte()) {
+            return "Accès refusé : action réservée à l'administrateur.";
+        }
+        if (destination == null) {
+            return "Aucune destination sélectionnée.";
+        }
+        if (nouveauNom == null || nouveauNom.trim().isEmpty()) {
+            return "Veuillez saisir le nom d'une ville.";
+        }
+        String villePropre = nouveauNom.trim();
+        try {
+            if (destinationDAO.existe(villePropre, destination.getCode())) {
+                return "Cette ville existe déjà.";
+            }
+            Destination modifiee = new Destination(destination.getCode(), villePropre);
+            destinationDAO.modifier(modifiee);
+            destination.setNomVille(modifiee.getNomVille());
+            return null;
+        } catch (SQLIntegrityConstraintViolationException e) {
+            return "Cette ville existe déjà.";
+        } catch (SQLException e) {
+            LOGGER.log(Level.SEVERE, "Impossible de modifier la destination " + destination.getNomVille(), e);
+            return "Impossible de modifier cette destination en base de données.";
+        }
+    }
+
     // Supprime une destination (retourne null si succès, sinon le message d'erreur)
     public String supprimerDestination(Destination destination) {
         if (!AuthentificationLogique.estAdminConnecte()) return "Accès refusé : action réservée à l'administrateur.";

@@ -54,9 +54,16 @@ public class DestinationsView extends VBox {
 
         TableColumn<Destination, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
+            private final Button btnModifier = Composants.boutonActionTable("Modifier");
             private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+            private final HBox conteneur = new HBox(8, btnModifier, btnSuppr);
 
             {
+                btnModifier.setOnAction(e -> {
+                    Destination d = getTableView().getItems().get(getIndex());
+                    ouvrirDialogueModification(d);
+                });
+
                 btnSuppr.setOnAction(e -> {
                     Destination d = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment supprimer la destination " + d.getNomVille() + " ?")) {
@@ -73,7 +80,7 @@ public class DestinationsView extends VBox {
             @Override
             protected void updateItem(Void item, boolean empty) {
                 super.updateItem(item, empty);
-                setGraphic(empty ? null : btnSuppr);
+                setGraphic(empty ? null : conteneur);
             }
         });
 
@@ -120,6 +127,35 @@ public class DestinationsView extends VBox {
                     .collect(Collectors.toList());
             tableDestinations.setItems(FXCollections.observableArrayList(filtrees));
         }
+    }
+
+    private void ouvrirDialogueModification(Destination destination) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Modifier la destination #" + destination.getCode());
+        dialog.setHeaderText("Modification de la destination #" + destination.getCode());
+
+        ButtonType btnEnregistrer = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(btnEnregistrer, ButtonType.CANCEL);
+
+        TextField villeField = new TextField(destination.getNomVille() != null ? destination.getNomVille() : "");
+
+        GridPane grille = new GridPane();
+        grille.setHgap(10);
+        grille.setVgap(10);
+        grille.setPadding(new Insets(16));
+        grille.addRow(0, new Label("Nom de la ville :"), villeField);
+
+        dialog.getDialogPane().setContent(grille);
+
+        dialog.showAndWait().ifPresent(reponse -> {
+            if (reponse == btnEnregistrer) {
+                String erreur = destinationLogique.modifierDestination(destination, villeField.getText());
+                if (erreur != null) {
+                    afficherErreur(erreur);
+                }
+                rafraichirTableau();
+            }
+        });
     }
 
     private void afficherErreur(String message) {

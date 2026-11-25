@@ -54,7 +54,6 @@ public class AccueilView extends VBox {
                 .mapToInt(v -> Math.max(0, v.calculerPlaceDisponible()))
                 .sum();
         int totalBilletsVendus = reservations.size();
-        double chiffreAffaires = reservations.stream().mapToDouble(Reservation::getPrixVoyage).sum();
         long busEnService = busList.stream().filter(b -> "En service".equals(b.getEtat())).count();
 
         // 3. Grille des cartes statistiques
@@ -70,7 +69,6 @@ public class AccueilView extends VBox {
         // Cartes supplémentaires réservées au Gérant (ADMIN)
         if (estGerant) {
             HBox ligneStatsGerant = new HBox(16,
-                    creerCarteStat("Chiffre d'affaires total", String.format("%.0f DA", chiffreAffaires), "#22c55e"),
                     creerCarteStat("Bus en service", busEnService + " / " + busList.size(), "#06b6d4")
             );
             getChildren().add(ligneStatsGerant);

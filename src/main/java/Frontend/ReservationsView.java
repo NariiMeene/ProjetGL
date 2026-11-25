@@ -18,6 +18,7 @@ import ui.Composants;
 import ui.Theme;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Collectors;
 
 public class ReservationsView extends VBox {
 
@@ -104,7 +105,12 @@ public class ReservationsView extends VBox {
     }
 
     private void configurerAffichageComboVoyage() {
-        comboVoyages.setConverter(new StringConverter<>() {
+        comboVoyages.setConverter(convertisseurVoyage());
+    }
+
+    // Texte affiché pour un voyage dans les listes déroulantes
+    private StringConverter<Voyage> convertisseurVoyage() {
+        return new StringConverter<>() {
             @Override
             public String toString(Voyage v) {
                 if (v == null) return "";
@@ -116,7 +122,7 @@ public class ReservationsView extends VBox {
             public Voyage fromString(String string) {
                 return null;
             }
-        });
+        };
     }
 
     private void rafraichirComboVoyages() {
@@ -158,9 +164,16 @@ public class ReservationsView extends VBox {
 
         TableColumn<Reservation, Void> colAction = new TableColumn<>("Action");
         colAction.setCellFactory(param -> new TableCell<>() {
+            private final Button btnModifier = Composants.boutonActionTable("Modifier");
             private final Button btnAnnuler = Composants.boutonSupprimer("Annuler");
+            private final HBox conteneur = new HBox(8, btnModifier, btnAnnuler);
 
             {
+                btnModifier.setOnAction(e -> {
+                    Reservation r = getTableView().getItems().get(getIndex());
+                    ouvrirDialogueModification(r);
+                });
+
                 btnAnnuler.setOnAction(e -> {
                     Reservation r = getTableView().getItems().get(getIndex());
                     if (Composants.confirmerAction("Confirmation", "Voulez-vous vraiment annuler l'inscription de " + r.getNomPassager() + " sur le voyage #" + r.getCodeVoyage() + " ?")) {
@@ -178,7 +191,7 @@ public class ReservationsView extends VBox {
             @Override
             protected void updateItem(Void item, boolean empty) {
                 super.updateItem(item, empty);
-                setGraphic(empty ? null : btnAnnuler);
+                setGraphic(empty ? null : conteneur);
             }
         });
 
@@ -191,6 +204,44 @@ public class ReservationsView extends VBox {
         tableReservations.setItems(FXCollections.observableArrayList(
                 reservationLogique.rechercherReservations(requete)
         ));
+    }
+
+    private void ouvrirDialogueModification(Reservation reservation) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Modifier la réservation");
+        dialog.setHeaderText("Changer le voyage de " + reservation.getNomPassager()
+                + " (actuellement : voyage #" + reservation.getCodeVoyage() + ")");
+
+        ButtonType btnEnregistrer = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(btnEnregistrer, ButtonType.CANCEL);
+
+        ComboBox<Voyage> comboNouveau = new ComboBox<>();
+        comboNouveau.setConverter(convertisseurVoyage());
+        comboNouveau.setPrefWidth(430);
+        comboNouveau.setPromptText("Choisir le nouveau voyage...");
+        comboNouveau.setItems(FXCollections.observableArrayList(
+                voyageLogique.getVoyagesDisponibles().stream()
+                        .filter(v -> v.getCodevoyage() != reservation.getCodeVoyage())
+                        .collect(Collectors.toList())));
+
+        GridPane grille = new GridPane();
+        grille.setHgap(10);
+        grille.setVgap(10);
+        grille.setPadding(new Insets(16));
+        grille.addRow(0, new Label("Nouveau voyage :"), comboNouveau);
+
+        dialog.getDialogPane().setContent(grille);
+
+        dialog.showAndWait().ifPresent(reponse -> {
+            if (reponse == btnEnregistrer) {
+                String erreur = reservationLogique.modifierReservation(reservation, comboNouveau.getValue());
+                if (erreur != null) {
+                    afficherErreur(erreur);
+                }
+                rafraichirTableau();
+                rafraichirComboVoyages();
+            }
+        });
     }
 
     private void afficherErreur(String message) {

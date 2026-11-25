@@ -5,6 +5,7 @@ Frontend\VoyageView$1.class
 DAO\VoyageDAO$BusIndisponibleException.class
 Modeles\Utilisateur.class
 ui\Theme.class
+DAO\VoyageDAO$ModificationRefuseeException.class
 Frontend\CadreView.class
 Frontend\ReservationsView.class
 DAO\PassagerDAO.class

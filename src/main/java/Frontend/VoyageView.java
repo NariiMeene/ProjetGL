@@ -13,6 +13,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -22,6 +23,7 @@ import ui.Theme;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -96,9 +98,16 @@ public class VoyageView extends VBox {
         if (estGerant) {
             TableColumn<Voyage, Void> colAction = new TableColumn<>("Action");
             colAction.setCellFactory(param -> new TableCell<>() {
+                private final Button btnModifier = Composants.boutonActionTable("Modifier");
                 private final Button btnSuppr = Composants.boutonSupprimer("Supprimer");
+                private final HBox conteneur = new HBox(8, btnModifier, btnSuppr);
 
                 {
+                    btnModifier.setOnAction(e -> {
+                        Voyage v = getTableView().getItems().get(getIndex());
+                        ouvrirDialogueModification(v);
+                    });
+
                     btnSuppr.setOnAction(e -> {
                         Voyage v = getTableView().getItems().get(getIndex());
                         if (v.estEnCours()) {
@@ -136,7 +145,7 @@ public class VoyageView extends VBox {
                 @Override
                 protected void updateItem(Void item, boolean empty) {
                     super.updateItem(item, empty);
-                    setGraphic(empty ? null : btnSuppr);
+                    setGraphic(empty ? null : conteneur);
                 }
             });
             colonnes.add(colAction);
@@ -215,6 +224,86 @@ public class VoyageView extends VBox {
         HBox box = new HBox(8, destCombo, datePicker, heureField, dureeField, prixField, busCombo, btnAjouter);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
+    }
+
+    private void ouvrirDialogueModification(Voyage voyage) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Modifier le voyage #" + voyage.getCodevoyage());
+        dialog.setHeaderText("Modification du voyage #" + voyage.getCodevoyage());
+
+        ButtonType btnEnregistrer = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().addAll(btnEnregistrer, ButtonType.CANCEL);
+
+        // Destinations : sélection multiple, les destinations actuelles du voyage sont présélectionnées
+        ListView<Destination> destList = new ListView<>(
+                FXCollections.observableArrayList(destinationLogique.getToutesLesDestinations()));
+        destList.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        destList.setPrefHeight(110);
+        for (Destination d : destList.getItems()) {
+            for (Destination actuelle : voyage.getDestinations()) {
+                if (actuelle.getCode() == d.getCode()) {
+                    destList.getSelectionModel().select(d);
+                }
+            }
+        }
+
+        DatePicker datePicker = new DatePicker(voyage.getDateDepart());
+        LocalTime heureActuelle = voyage.getHeureDepart() != null ? voyage.getHeureDepart() : Voyage.HEURE_DEFAUT;
+        TextField heureField = new TextField(heureActuelle.format(DateTimeFormatter.ofPattern("HH:mm")));
+        TextField dureeField = new TextField(String.valueOf(voyage.getDuree()));
+        TextField prixField = new TextField(String.valueOf(voyage.getPrix()));
+
+        List<Bus> busEnService = busLogique.getTousLesBus().stream()
+                .filter(b -> "En service".equalsIgnoreCase(b.getEtat()))
+                .collect(Collectors.toList());
+        ComboBox<Bus> busCombo = new ComboBox<>(FXCollections.observableArrayList(busEnService));
+        busCombo.setPrefWidth(260);
+        busEnService.stream()
+                .filter(b -> b.getMatricule().equals(voyage.getMatricule()))
+                .findFirst()
+                .ifPresent(busCombo::setValue);
+
+        GridPane grille = new GridPane();
+        grille.setHgap(10);
+        grille.setVgap(10);
+        grille.setPadding(new Insets(16));
+        grille.addRow(0, new Label("Destination(s) :"), destList);
+        grille.addRow(1, new Label("Date de départ :"), datePicker);
+        grille.addRow(2, new Label("Heure (HH:mm) :"), heureField);
+        grille.addRow(3, new Label("Durée (jours) :"), dureeField);
+        grille.addRow(4, new Label("Prix (DA) :"), prixField);
+        grille.addRow(5, new Label("Bus :"), busCombo);
+
+        dialog.getDialogPane().setContent(grille);
+
+        dialog.showAndWait().ifPresent(reponse -> {
+            if (reponse == btnEnregistrer) {
+                try {
+                    LocalTime heure = LocalTime.parse(heureField.getText().trim());
+                    int duree = Integer.parseInt(dureeField.getText().trim());
+                    double prix = Double.parseDouble(prixField.getText().trim());
+
+                    if (datePicker.getValue() == null || busCombo.getValue() == null
+                            || destList.getSelectionModel().getSelectedItems().isEmpty()) {
+                        afficherErreur(Alert.AlertType.WARNING, "Champs invalides",
+                                "Veuillez choisir au moins une destination, une date et un bus.");
+                        return;
+                    }
+
+                    String erreur = voyageLogique.modifierVoyage(voyage, datePicker.getValue(), heure, duree, prix,
+                            busCombo.getValue().getMatricule(),
+                            new ArrayList<>(destList.getSelectionModel().getSelectedItems()));
+                    if (erreur != null) {
+                        afficherErreur(Alert.AlertType.WARNING, "Voyage non modifié", erreur);
+                    }
+                    rafraichirTableau();
+                } catch (DateTimeParseException ex) {
+                    afficherErreur(Alert.AlertType.WARNING, "Heure invalide", "Format d'heure attendu : HH:mm (ex: 08:30).");
+                } catch (NumberFormatException ex) {
+                    afficherErreur(Alert.AlertType.WARNING, "Saisie invalide", "Veuillez saisir des valeurs numériques valides pour la durée et le prix.");
+                }
+            }
+        });
     }
 
     private void rafraichirTableau() {
