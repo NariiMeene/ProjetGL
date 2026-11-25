@@ -21,14 +21,57 @@ public class VoyageDAO {
         + "b.marque, b.modele, b.nbplaces, b.etat "
         + "FROM Voyage v JOIN Bus b ON v.matricule = b.matricule ";
 
-    // Crée le voyage avec ses destinations (au moins une, règle 1..*)
-    public int ajouter(Voyage v, List<Integer> codesDestinations) throws SQLException {
+    /**
+     * Exception métier : le bus ne peut pas recevoir le voyage (introuvable ou créneau déjà occupé).
+     * Ce n'est pas une erreur SQL ; son message peut être affiché tel quel à l'utilisateur.
+     */
+    public static class BusIndisponibleException extends Exception {
+        public BusIndisponibleException(String message) {
+            super(message);
+        }
+    }
+
+    // Crée le voyage avec ses destinations (au moins une, règle 1..*).
+    // Le bus est verrouillé (FOR UPDATE) et son créneau revérifié dans la même transaction que l'insertion :
+    // deux ajouts simultanés sur le même bus sont traités l'un après l'autre.
+    public int ajouter(Voyage v, List<Integer> codesDestinations) throws SQLException, BusIndisponibleException {
         if (codesDestinations == null || codesDestinations.isEmpty()) {
             throw new IllegalArgumentException("Un voyage doit avoir au moins une destination");
         }
         try (Connection con = ConnexionDB.getConnection()) {
             con.setAutoCommit(false);
+            con.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
             try {
+                // 1. Verrouiller le bus
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT matricule FROM Bus WHERE matricule = ? FOR UPDATE")) {
+                    ps.setString(1, v.getMatricule());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) {
+                            throw new BusIndisponibleException("Le bus " + v.getMatricule() + " est introuvable.");
+                        }
+                    }
+                }
+
+                // 2. Revérifier le chevauchement avec les voyages existants du bus
+                try (PreparedStatement ps = con.prepareStatement(
+                        "SELECT datedepart, heuredepart, duree FROM Voyage WHERE matricule = ?")) {
+                    ps.setString(1, v.getMatricule());
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            Voyage existant = new Voyage(0,
+                                    ConversionDates.versLocalDate(rs.getDate("datedepart")),
+                                    ConversionDates.versLocalTime(rs.getTime("heuredepart")),
+                                    rs.getInt("duree"), 0, 0, null);
+                            if (v.chevauche(existant)) {
+                                throw new BusIndisponibleException("Le bus " + v.getMatricule()
+                                        + " est déjà affecté à un autre voyage sur ce créneau horaire.");
+                            }
+                        }
+                    }
+                }
+
+                // 3. Insérer le voyage puis ses destinations
                 int code;
                 try (PreparedStatement ps = con.prepareStatement(
                         "INSERT INTO Voyage (datedepart, duree, heuredepart, prix, matricule) VALUES (?, ?, ?, ?, ?)",
@@ -57,7 +100,7 @@ public class VoyageDAO {
                 v.setCodevoyage(code);
                 v.setDestinations(listerDestinations(code));
                 return code;
-            } catch (SQLException e) {
+            } catch (SQLException | BusIndisponibleException e) {
                 con.rollback();
                 throw e;
             }

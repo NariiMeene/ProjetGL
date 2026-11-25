@@ -113,6 +113,9 @@ public class VoyageLogique {
             return voyageDAO.ajouter(nouveauVoyage, codesDestinations) > 0
                     ? null
                     : "Échec de l'enregistrement du voyage.";
+        } catch (VoyageDAO.BusIndisponibleException e) {
+            // Refus métier détecté dans la transaction (bus introuvable ou créneau pris entre-temps)
+            return e.getMessage();
         } catch (SQLException e) {
             LOGGER.log(Level.SEVERE, "Impossible d'enregistrer le voyage", e);
             return "Échec de l'enregistrement du voyage en base de données.";

@@ -47,11 +47,6 @@ public class AuthentificationLogique {
             String passChiffre = ChiffrementAES.chiffrer(pass);
             Utilisateur trouve = utilisateurDAO.authentifier(user, passChiffre);
 
-            // Compatibilité si un ancien agent avait été créé en clair avant l'ajout d'AES
-            if (trouve == null) {
-                trouve = utilisateurDAO.authentifier(user, pass);
-            }
-
             if (trouve != null) {
                 utilisateurConnecte = trouve;
                 return null; // Succès
@@ -116,11 +111,15 @@ public class AuthentificationLogique {
             if (utilisateurDAO.existeLogin(loginPropre, cible.getId())) {
                 return "Cet identifiant existe déjà.";
             }
-            cible.setLogin(loginPropre);
-            if (nouveauMotDePasse != null && !nouveauMotDePasse.isEmpty()) {
-                cible.setMotDePasse(ChiffrementAES.chiffrer(nouveauMotDePasse));
-            }
-            utilisateurDAO.modifier(cible);
+            // On travaille sur une copie : l'objet affiché n'est modifié qu'après l'enregistrement réussi
+            String motDePasseFinal = (nouveauMotDePasse != null && !nouveauMotDePasse.isEmpty())
+                    ? ChiffrementAES.chiffrer(nouveauMotDePasse)
+                    : cible.getMotDePasse();
+            Utilisateur modifie = new Utilisateur(cible.getId(), loginPropre, motDePasseFinal, cible.getRole());
+            utilisateurDAO.modifier(modifie);
+
+            cible.setLogin(modifie.getLogin());
+            cible.setMotDePasse(modifie.getMotDePasse());
             return null;
         } catch (SQLException e) {
             LOGGER.log(Level.SEVERE, "Erreur base de données (comptes agents)", e);

@@ -2,6 +2,7 @@ DAO\ReservationDAO.class
 Logique\AuthentificationLogique.class
 Frontend\AuthentificationView.class
 Frontend\VoyageView$1.class
+DAO\VoyageDAO$BusIndisponibleException.class
 Modeles\Utilisateur.class
 ui\Theme.class
 Frontend\CadreView.class
