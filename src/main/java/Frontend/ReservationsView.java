@@ -13,7 +13,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.*;
 import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
-import javafx.util.StringConverter;
+import ui.ComboRecherche;
 import ui.Composants;
 import ui.Theme;
 import java.time.LocalDate;
@@ -27,7 +27,7 @@ public class ReservationsView extends VBox {
     private final VoyageLogique voyageLogique = new VoyageLogique();
 
     private final TableView<Reservation> tableReservations = new TableView<>();
-    private final ComboBox<Voyage> comboVoyages = new ComboBox<>();
+    private final ComboRecherche<Voyage> comboVoyages = new ComboRecherche<>(ReservationsView::texteVoyage, ReservationsView::champsVoyage);
     private final Label messageErreur = new Label();
     private final TextField champRecherche = Composants.champRecherche("N° passager, nom, tél, code voyage ou bus...");
 
@@ -47,27 +47,20 @@ public class ReservationsView extends VBox {
         HBox enTete = new HBox(12, titre, espace, champRecherche);
         enTete.setAlignment(Pos.CENTER_LEFT);
 
-        // 2. Recherche en direct + sélection du passager pour nouvelle inscription
-        TextField recherchePassager = new TextField();
-        recherchePassager.setPromptText("Chercher passager (nom / tél)...");
-        recherchePassager.setPrefWidth(210);
-        recherchePassager.setStyle(Theme.underline_field);
-
-        ComboBox<Passager> comboPassagers = new ComboBox<>();
-        comboPassagers.setPromptText("Sélectionner le passager...");
-        comboPassagers.setPrefWidth(250);
-        comboPassagers.setItems(FXCollections.observableArrayList(passagerLogique.getTousLesPassagers()));
-
-        recherchePassager.textProperty().addListener((obs, ancienTexte, nouveauTexte) -> {
-            var filtres = passagerLogique.rechercherPassagers(nouveauTexte);
-            comboPassagers.setItems(FXCollections.observableArrayList(filtres));
-            comboPassagers.getSelectionModel().clearSelection();
-        });
+        // 2. Sélection du passager : liste déroulante + recherche tapée dans le même champ
+        ComboRecherche<Passager> comboPassagers = new ComboRecherche<>(
+                Passager::toString,
+                p -> java.util.Arrays.asList(
+                        String.valueOf(p.getNum()), p.getNom(), p.getPrenom(),
+                        p.getNom() + " " + p.getPrenom(), p.getPrenom() + " " + p.getNom(),
+                        p.getAdresse(), p.getTelephone()));
+        comboPassagers.setPromptText("Choisir ou chercher un passager (nom / tél)...");
+        comboPassagers.setPrefWidth(330);
+        comboPassagers.setElements(passagerLogique.getTousLesPassagers());
 
         // 3. Sélection du voyage (1 ligne dans Effectuer = 1 passager inscrit)
-        comboVoyages.setPromptText("Choisir un voyage...");
-        comboVoyages.setPrefWidth(340);
-        configurerAffichageComboVoyage();
+        comboVoyages.setPromptText("Choisir ou chercher un voyage (code, ville, date, bus)...");
+        comboVoyages.setPrefWidth(420);
         rafraichirComboVoyages();
 
         MFXButton btnInscrire = new MFXButton("Valider l'inscription");
@@ -87,13 +80,13 @@ public class ReservationsView extends VBox {
                 messageErreur.setVisible(true);
             } else {
                 messageErreur.setVisible(false);
-                recherchePassager.clear();
+                comboPassagers.reinitialiser();
                 rafraichirTableau();
                 rafraichirComboVoyages();
             }
         });
 
-        HBox barreInscription = new HBox(10, recherchePassager, comboPassagers, comboVoyages, btnInscrire);
+        HBox barreInscription = new HBox(10, comboPassagers, comboVoyages, btnInscrire);
         barreInscription.setAlignment(Pos.CENTER_LEFT);
 
         // 4. Tableau des réservations enregistrées (jointure Effectuer <-> Passager <-> Voyage)
@@ -104,25 +97,27 @@ public class ReservationsView extends VBox {
         getChildren().addAll(enTete, barreInscription, messageErreur, tableReservations);
     }
 
-    private void configurerAffichageComboVoyage() {
-        comboVoyages.setConverter(convertisseurVoyage());
+    // Texte affiché pour un voyage dans les listes déroulantes
+    private static String texteVoyage(Voyage v) {
+        if (v == null) return "";
+        String villes = v.getNomsVilles();
+        return "Voyage #" + v.getCodevoyage()
+                + (villes == null || villes.isEmpty() ? "" : " | " + villes)
+                + " | Départ : " + v.getDateDepart() + " " + v.getHeureDepart()
+                + " | Bus : " + v.getMatricule() + " (" + v.calculerPlaceDisponible() + " places restantes - " + v.getPrix() + " DA)";
     }
 
-    // Texte affiché pour un voyage dans les listes déroulantes
-    private StringConverter<Voyage> convertisseurVoyage() {
-        return new StringConverter<>() {
-            @Override
-            public String toString(Voyage v) {
-                if (v == null) return "";
-                return "Voyage #" + v.getCodevoyage() + " | Départ : " + v.getDateDepart() + " " + v.getHeureDepart()
-                        + " | Bus : " + v.getMatricule() + " (" + v.calculerPlaceDisponible() + " places restantes - " + v.getPrix() + " DA)";
-            }
-
-            @Override
-            public Voyage fromString(String string) {
-                return null;
-            }
-        };
+    // Colonnes sur lesquelles on cherche un voyage (chacune comparée séparément)
+    private static java.util.List<String> champsVoyage(Voyage v) {
+        java.time.format.DateTimeFormatter fr = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        return java.util.Arrays.asList(
+                String.valueOf(v.getCodevoyage()),
+                v.getNomsVilles(),
+                v.getDateDepart() == null ? null : v.getDateDepart().toString(),
+                v.getDateDepart() == null ? null : v.getDateDepart().format(fr),
+                v.getHeureDepart() == null ? null : v.getHeureDepart().toString(),
+                v.getMatricule(),
+                String.valueOf(v.getPrix()));
     }
 
     private void rafraichirComboVoyages() {
@@ -130,7 +125,7 @@ public class ReservationsView extends VBox {
         int codeSelection = selection != null ? selection.getCodevoyage() : -1;
 
         List<Voyage> voyages = voyageLogique.getVoyagesDisponibles();
-        comboVoyages.setItems(FXCollections.observableArrayList(voyages));
+        comboVoyages.setElements(voyages);
 
         if (codeSelection != -1) {
             voyages.stream()
@@ -215,14 +210,13 @@ public class ReservationsView extends VBox {
         ButtonType btnEnregistrer = new ButtonType("Enregistrer", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(btnEnregistrer, ButtonType.CANCEL);
 
-        ComboBox<Voyage> comboNouveau = new ComboBox<>();
-        comboNouveau.setConverter(convertisseurVoyage());
-        comboNouveau.setPrefWidth(430);
-        comboNouveau.setPromptText("Choisir le nouveau voyage...");
-        comboNouveau.setItems(FXCollections.observableArrayList(
+        ComboRecherche<Voyage> comboNouveau = new ComboRecherche<>(ReservationsView::texteVoyage, ReservationsView::champsVoyage);
+        comboNouveau.setPrefWidth(520);
+        comboNouveau.setPromptText("Choisir ou chercher le nouveau voyage...");
+        comboNouveau.setElements(
                 voyageLogique.getVoyagesDisponibles().stream()
                         .filter(v -> v.getCodevoyage() != reservation.getCodeVoyage())
-                        .collect(Collectors.toList())));
+                        .collect(Collectors.toList()));
 
         GridPane grille = new GridPane();
         grille.setHgap(10);

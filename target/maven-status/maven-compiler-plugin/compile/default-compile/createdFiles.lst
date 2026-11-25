@@ -8,10 +8,10 @@ ui\Theme.class
 DAO\VoyageDAO$ModificationRefuseeException.class
 Frontend\CadreView.class
 Frontend\ReservationsView.class
+ui\ComboRecherche$1.class
 DAO\PassagerDAO.class
 Logique\BusLogique.class
 Frontend\AdministrationView$1.class
-Frontend\ReservationsView$2.class
 Frontend\AccueilView.class
 Logique\ReservationLogique.class
 Frontend\DestinationsView$1.class
@@ -25,6 +25,7 @@ Modeles\Voyage.class
 Logique\VoyageLogique.class
 DAO\ReservationDAO$ReservationRefuseeException.class
 DAO\busDAO.class
+ui\ComboRecherche.class
 util\ChiffrementAES.class
 Frontend\VoyageView.class
 Frontend\AdministrationView.class
