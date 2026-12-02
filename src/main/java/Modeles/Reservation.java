@@ -11,8 +11,7 @@ public class Reservation {
         this.voyage = voyage;
     }
 
-    public Passager getPassager() { return passager; }
-    public void setPassager(Passager passager) { this.passager = passager; }
+
     public Voyage getVoyage() { return voyage; }
     public void setVoyage(Voyage voyage) { this.voyage = voyage; }
 

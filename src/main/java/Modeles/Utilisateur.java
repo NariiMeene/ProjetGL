@@ -23,7 +23,6 @@ public class Utilisateur {
     public void setMotDePasse(String motDePasse) { this.motDePasse = motDePasse; }
 
     public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
 
     @Override
     public String toString() {

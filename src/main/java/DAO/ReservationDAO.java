@@ -288,9 +288,6 @@ public class ReservationDAO {
         return executer(SELECT_RESERVATION + "ORDER BY v.datedepart DESC, v.heuredepart, p.nom", null);
     }
 
-    public List<Reservation> listerParVoyage(int codeVoyage) throws SQLException {
-        return executer(SELECT_RESERVATION + "WHERE v.codevoyage = ? ORDER BY p.nom, p.prenom", codeVoyage);
-    }
 
     public List<Reservation> listerParPassager(int numPassager) throws SQLException {
         return executer(SELECT_RESERVATION + "WHERE p.num = ? ORDER BY v.datedepart DESC, v.heuredepart", numPassager);

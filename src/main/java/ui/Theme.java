@@ -71,8 +71,6 @@ public static final String TITRE =
 public static final String MESSAGE_ERREUR =
     "-fx-text-fill: #f87171; -fx-font-size: 12px;";
 
-public static final String MESSAGE_SUCCES =
-    "-fx-text-fill: #4ade80; -fx-font-size: 12px;";
 
 public static final String MARQUE_NOM =
     "-fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #e2e8f0;";
@@ -134,23 +132,6 @@ public static final String BTN_DECONNEXION =
 
 
     // Ajoutez d'autres styles ici selon vos besoins
-
-    // Bouton d'ajout / validation principal (formulaires en bas de page)
-    public static final String BTN_AJOUT =
-            "-fx-background-color: #2563eb;" +
-            "-fx-text-fill: white;" +
-            "-fx-font-weight: bold;" +
-            "-fx-background-radius: 10;" +
-            "-fx-padding: 8 16 8 16;" +
-            "-fx-cursor: hand;";
-
-    public static final String BTN_AJOUT_SURVOL =
-            "-fx-background-color: #1d4ed8;" +
-            "-fx-text-fill: white;" +
-            "-fx-font-weight: bold;" +
-            "-fx-background-radius: 10;" +
-            "-fx-padding: 8 16 8 16;" +
-            "-fx-cursor: hand;";
 
     // Bouton Supprimer / Annuler dans les tableaux (pilule rouge moderne)
     public static final String BTN_DANGER_TABLE =
