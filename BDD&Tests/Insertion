@@ -1,0 +1,120 @@
+/*
+/**
+ * Fichier de données pour la base gestion_voyages.
+ * À exécuter une seule fois, en entier (onglet SQL de phpMyAdmin).
+ * Les dates sont calculées à partir d'aujourd'hui (CURDATE) : les voyages terminés,
+ * en cours et à venir le restent quel que soit le jour d'exécution.
+ */
+
+
+-- Jeu de données pour la base gestion_voyages
+-- À exécuter une seule fois, en entier (onglet SQL de phpMyAdmin).
+-- Les dates sont calculées à partir d'aujourd'hui (CURDATE) : les voyages terminés,
+-- en cours et à venir le restent quel que soit le jour d'exécution.
+
+-- ---------- Destinations (créées seulement si elles n'existent pas) ----------
+INSERT INTO Destination (nomville) SELECT 'Alger'       FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM Destination WHERE nomville = 'Alger');
+INSERT INTO Destination (nomville) SELECT 'Oran'        FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM Destination WHERE nomville = 'Oran');
+INSERT INTO Destination (nomville) SELECT 'Constantine' FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM Destination WHERE nomville = 'Constantine');
+INSERT INTO Destination (nomville) SELECT 'Annaba'      FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM Destination WHERE nomville = 'Annaba');
+INSERT INTO Destination (nomville) SELECT 'Tlemcen'     FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM Destination WHERE nomville = 'Tlemcen');
+INSERT INTO Destination (nomville) SELECT 'Bejaia'      FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM Destination WHERE nomville = 'Bejaia');
+
+SET @d_alger       = (SELECT code FROM Destination WHERE nomville = 'Alger'       LIMIT 1);
+SET @d_oran        = (SELECT code FROM Destination WHERE nomville = 'Oran'        LIMIT 1);
+SET @d_constantine = (SELECT code FROM Destination WHERE nomville = 'Constantine' LIMIT 1);
+SET @d_annaba      = (SELECT code FROM Destination WHERE nomville = 'Annaba'      LIMIT 1);
+SET @d_tlemcen     = (SELECT code FROM Destination WHERE nomville = 'Tlemcen'     LIMIT 1);
+SET @d_bejaia      = (SELECT code FROM Destination WHERE nomville = 'Bejaia'      LIMIT 1);
+
+-- ---------- Bus ----------
+INSERT INTO Bus (matricule, marque, modele, nbplaces, etat) VALUES
+ ('00457 124 19', 'Toyota',   'Hiace',      9,  'En service'),
+ ('01832 120 19', 'Mercedes', 'Sprinter',   18, 'En service'),
+ ('00915 118 19', 'Yutong',   'ZK6122H9',   50, 'En service'),
+ ('02276 119 19', 'Hyundai',  'County',     25, 'Maintenance'),
+ ('03140 122 19', 'Isuzu',    'Turquoise',  30, 'En service');
+
+-- ---------- Passagers ----------
+INSERT INTO Passager (nom, prenom, adresse, telephone) VALUES
+ ('Benali',    'Karim',   'Cite 1014 Logements, Setif',        '0550123456'),
+ ('Messaoudi', 'Sara',    'Rue Mohamed Boudiaf, El Eulma',     '0661234567'),
+ ('Haddad',    'Yacine',  'Cite Mabrouk, Setif',               '0770456789'),
+ ('Boukhalfa', 'Lina',    'Cite El Hidhab, Setif',             '0555987654'),
+ ('Cherif',    'Amine',   'Boulevard de l''ALN, Setif',        '0698321456'),
+ ('Bensalem',  'Nadia',   'Cite Bel Air, Setif',               '0542147852'),
+ ('Rahmani',   'Walid',   'Cite Les Orangers, Setif',          '0551236987'),
+ ('Taleb',     'Meriem',  'Cite 8 Mai 1945, Setif',            '0660874125'),
+ ('Khelifi',   'Samira',  'Cite Tandja, Setif',                '0662589741'),
+ ('Ouali',     'Bilal',   'Cite Ouled Said, Ain Arnat',        '0773214569'),
+ ('Merabet',   'Ines',    'Cite Ennasr, Setif',                '0556321478'),
+ ('Mebarki',   'Fouad',   'Rue Larbi Ben M''hidi, Setif',      '0774569871'),
+ ('Zerrouki',  'Omar',    'Rue des Freres Bouchama, Ain Oulmene', '0771569823'),
+ ('Slimani',   'Rachid',  'Cite Kaaboub, Setif',               '0665478123');
+
+SET @p1  = (SELECT num FROM Passager WHERE telephone = '0550123456' LIMIT 1);
+SET @p2  = (SELECT num FROM Passager WHERE telephone = '0661234567' LIMIT 1);
+SET @p3  = (SELECT num FROM Passager WHERE telephone = '0770456789' LIMIT 1);
+SET @p4  = (SELECT num FROM Passager WHERE telephone = '0555987654' LIMIT 1);
+SET @p5  = (SELECT num FROM Passager WHERE telephone = '0698321456' LIMIT 1);
+SET @p6  = (SELECT num FROM Passager WHERE telephone = '0542147852' LIMIT 1);
+SET @p7  = (SELECT num FROM Passager WHERE telephone = '0551236987' LIMIT 1);
+SET @p8  = (SELECT num FROM Passager WHERE telephone = '0660874125' LIMIT 1);
+SET @p9  = (SELECT num FROM Passager WHERE telephone = '0662589741' LIMIT 1);
+SET @p10 = (SELECT num FROM Passager WHERE telephone = '0773214569' LIMIT 1);
+SET @p11 = (SELECT num FROM Passager WHERE telephone = '0556321478' LIMIT 1);
+SET @p12 = (SELECT num FROM Passager WHERE telephone = '0774569871' LIMIT 1);
+SET @p14 = (SELECT num FROM Passager WHERE telephone = '0665478123' LIMIT 1);
+
+-- ---------- Voyages ----------
+-- Terminé : parti il y a 10 jours, 2 jours de trajet
+INSERT INTO Voyage (datedepart, duree, heuredepart, prix, matricule)
+VALUES (DATE_SUB(CURDATE(), INTERVAL 10 DAY), 2, '08:00:00', 3500.00, '00915 118 19');
+SET @v1 = LAST_INSERT_ID();
+INSERT INTO Constitue (codevoyage, code) VALUES (@v1, @d_alger), (@v1, @d_oran);
+
+-- En cours : parti hier à 06:00, 3 jours de trajet
+INSERT INTO Voyage (datedepart, duree, heuredepart, prix, matricule)
+VALUES (DATE_SUB(CURDATE(), INTERVAL 1 DAY), 3, '06:00:00', 4200.00, '01832 120 19');
+SET @v2 = LAST_INSERT_ID();
+INSERT INTO Constitue (codevoyage, code) VALUES (@v2, @d_constantine);
+
+-- À venir : dans 5 jours, 3 destinations, 10 inscrits sur 18 places
+INSERT INTO Voyage (datedepart, duree, heuredepart, prix, matricule)
+VALUES (DATE_ADD(CURDATE(), INTERVAL 5 DAY), 2, '09:00:00', 2800.00, '01832 120 19');
+SET @v3 = LAST_INSERT_ID();
+INSERT INTO Constitue (codevoyage, code) VALUES (@v3, @d_alger), (@v3, @d_constantine), (@v3, @d_annaba);
+
+-- À venir : dans 6 jours, chevauche le voyage précédent, aucun inscrit
+INSERT INTO Voyage (datedepart, duree, heuredepart, prix, matricule)
+VALUES (DATE_ADD(CURDATE(), INTERVAL 6 DAY), 1, '10:00:00', 1500.00, '00915 118 19');
+SET @v4 = LAST_INSERT_ID();
+INSERT INTO Constitue (codevoyage, code) VALUES (@v4, @d_oran);
+
+-- À venir : dans 12 jours, complet (9 inscrits sur 9 places)
+INSERT INTO Voyage (datedepart, duree, heuredepart, prix, matricule)
+VALUES (DATE_ADD(CURDATE(), INTERVAL 12 DAY), 1, '08:00:00', 2000.00, '00457 124 19');
+SET @v5 = LAST_INSERT_ID();
+INSERT INTO Constitue (codevoyage, code) VALUES (@v5, @d_tlemcen);
+
+-- À venir : dans 20 jours, aucun inscrit
+INSERT INTO Voyage (datedepart, duree, heuredepart, prix, matricule)
+VALUES (DATE_ADD(CURDATE(), INTERVAL 20 DAY), 3, '07:30:00', 5000.00, '00915 118 19');
+SET @v6 = LAST_INSERT_ID();
+INSERT INTO Constitue (codevoyage, code) VALUES (@v6, @d_oran), (@v6, @d_bejaia);
+
+-- ---------- Réservations ----------
+INSERT INTO Effectuer (num, codevoyage) VALUES
+ (@p8, @v1), (@p1, @v1), (@p7, @v1),
+ (@p2, @v2), (@p3, @v2),
+ (@p1, @v3), (@p3, @v3), (@p4, @v3), (@p5, @v3), (@p6, @v3),
+ (@p7, @v3), (@p9, @v3), (@p10, @v3), (@p11, @v3), (@p12, @v3),
+ (@p2, @v5), (@p3, @v5), (@p4, @v5), (@p6, @v5), (@p9, @v5),
+ (@p10, @v5), (@p11, @v5), (@p12, @v5), (@p14, @v5);
+
+-- Vérification
+SELECT v.codevoyage, v.datedepart, v.heuredepart, v.duree, v.matricule, b.nbplaces,
+       (SELECT COUNT(*) FROM Effectuer e WHERE e.codevoyage = v.codevoyage) AS inscrits
+FROM Voyage v JOIN Bus b ON b.matricule = v.matricule
+WHERE v.matricule IN ('00457 124 19', '01832 120 19', '00915 118 19', '02276 119 19', '03140 122 19')
+ORDER BY v.datedepart;*/
