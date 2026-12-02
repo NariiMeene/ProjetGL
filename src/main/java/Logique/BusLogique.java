@@ -18,6 +18,7 @@ public class BusLogique {
     private final busDAO busDAO = new busDAO();
     private final VoyageDAO voyageDAO = new VoyageDAO();
 
+   
     public List<Bus> getTousLesBus() {
         try {
             return busDAO.lister();

@@ -1,7 +1,7 @@
-
 package Frontend;
 import ui.Theme;
 import ui.BarreFenetre;
+import ui.FenetreUtil;
 import Logique.AuthentificationLogique;
 import io.github.palexdev.materialfx.controls.*;
 import javafx.geometry.*;
@@ -96,8 +96,9 @@ loginBtn.setOnAction(e -> {
     String erreur = authLogique.connecter(usernameField.getText(), passwordField.getText());
     if (erreur == null) {
         statusLabel.setVisible(false);
-       stage.setScene(new CadreView().creerScene(stage));
-                stage.centerOnScreen();
+        stage.setScene(new CadreView().creerScene(stage));
+        stage.sizeToScene();
+        stage.centerOnScreen();
     } else {
         statusLabel.setText(erreur);
         statusLabel.setVisible(true);
@@ -115,6 +116,12 @@ loginBtn.setOnAction(e -> {
         // 3. Conteneur transparent externe (pour afficher l'ombre portée sans coupure)
         root.setStyle("-fx-background-color: transparent;");
 
+
+        // Fenêtre de connexion : déplaçable en glissant la carte, taille fixe
+        stage.setMaximized(false);
+        stage.setMinWidth(0);
+        stage.setMinHeight(0);
+        FenetreUtil.rendreDeplacable(mainCard, stage);
 
         Scene scene = new Scene(root,780,460);
         //bordure transparante

@@ -16,6 +16,7 @@ import ui.Composants;
 import ui.Theme;
 import javafx.scene.layout.Region;
 import ui.BarreFenetre;
+import ui.FenetreUtil;
 
 public class CadreView {
 
@@ -40,6 +41,12 @@ public class CadreView {
 
         Scene scene = new Scene(root);
         scene.setFill(Color.TRANSPARENT);
+
+        // Fenêtre redimensionnable depuis ses bords (le déplacement se fait via la barre de navigation)
+        stage.setMaximized(false);
+        stage.setMinWidth(950);
+        stage.setMinHeight(600);
+        FenetreUtil.rendreRedimensionnable(stage, scene, root);
         return scene;
     }
 
@@ -47,6 +54,7 @@ public class CadreView {
         HBox nav = new HBox(6);
         nav.setAlignment(Pos.CENTER_LEFT);
         nav.setPadding(new Insets(14, 24, 14, 24));
+        FenetreUtil.rendreDeplacable(nav, stage);
 
         Label logo = new Label("VoyaBus");
         logo.setStyle(Theme.LOGO_NAV);
@@ -102,6 +110,8 @@ public class CadreView {
         btnDeconnexion.setOnAction(e -> {
             Logique.AuthentificationLogique.utilisateurConnecte = null;
             stage.setScene(new AuthentificationView().getScene(stage));
+            stage.sizeToScene();
+            stage.centerOnScreen();
         });
 
         // Masquer les onglets réservés au Gérant si c'est un Agent

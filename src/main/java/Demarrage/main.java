@@ -16,7 +16,7 @@ public class main extends Application {
         stage.setScene(new AuthentificationView().getScene(stage));
        //stage.setScene(new CadreView().creerScene(stage));
         //stage.setScene(new Scene(new AccueilView(), 1100, 650));
-        stage.setTitle("VoyageORG");
+        stage.setTitle("VoyaBus");
         stage.show();
     }
 

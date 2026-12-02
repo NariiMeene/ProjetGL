@@ -14,10 +14,7 @@ public class AuthentificationLogique {
 
     private static final Logger LOGGER = Logger.getLogger(AuthentificationLogique.class.getName());
 
-    private static final String ADMIN_LOGIN = "admin";
-    private static final String ADMIN_PASS = "admin";
-
-    public static final String ROLE_ADMIN = "ADMIN";
+    public static final String ROLE_ADMIN = "GERANT";
     public static final String ROLE_AGENT = "AGENT";
 
     public static Utilisateur utilisateurConnecte = null;
@@ -36,13 +33,7 @@ public class AuthentificationLogique {
             return "Veuillez remplir tous les champs.";
         }
 
-        // 1. Vérification du compte ADMIN unique
-        if (ADMIN_LOGIN.equalsIgnoreCase(user) && ADMIN_PASS.equals(pass)) {
-            utilisateurConnecte = new Utilisateur(0, ADMIN_LOGIN, ADMIN_PASS, ROLE_ADMIN);
-            return null; // Succès
-        }
-
-        // 2. Vérification des comptes AGENT en base de données (mot de passe chiffré en AES)
+        // Tous les comptes (ADMIN et AGENT) sont en base de données, mot de passe chiffré en AES
         try {
             String passChiffre = ChiffrementAES.chiffrer(pass);
             Utilisateur trouve = utilisateurDAO.authentifier(user, passChiffre);
@@ -62,7 +53,13 @@ public class AuthentificationLogique {
 
     public List<Utilisateur> getTousLesUtilisateurs() {
         try {
-            return utilisateurDAO.lister();
+            List<Utilisateur> agents = new ArrayList<>();
+            for (Utilisateur u : utilisateurDAO.lister()) {
+                if (!ROLE_ADMIN.equalsIgnoreCase(u.getRole())) {
+                    agents.add(u);
+                }
+            }
+            return agents;
         } catch (SQLException e) {
             LOGGER.log(Level.SEVERE, "Impossible de lister les utilisateurs", e);
             return new ArrayList<>();
@@ -77,9 +74,6 @@ public class AuthentificationLogique {
             return "Veuillez remplir tous les champs.";
         }
         String loginPropre = identifiant.trim();
-        if (ADMIN_LOGIN.equalsIgnoreCase(loginPropre)) {
-            return "Cet identifiant est réservé à l'administrateur unique.";
-        }
         try {
             if (utilisateurDAO.existeLogin(loginPropre, 0)) {
                 return "Cet identifiant existe déjà.";
@@ -104,9 +98,6 @@ public class AuthentificationLogique {
             return "Veuillez saisir un identifiant valide.";
         }
         String loginPropre = nouveauLogin.trim();
-        if (ADMIN_LOGIN.equalsIgnoreCase(loginPropre)) {
-            return "Cet identifiant est réservé à l'administrateur unique.";
-        }
         try {
             if (utilisateurDAO.existeLogin(loginPropre, cible.getId())) {
                 return "Cet identifiant existe déjà.";

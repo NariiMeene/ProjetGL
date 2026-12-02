@@ -17,7 +17,7 @@ public class BarreFenetre extends HBox {
         btnReduire.setOnAction(e -> stage.setIconified(true));
 
         // □ : agrandir / restaurer
-        Button btnMaximize = new Button("\u25A1");   // □
+        Button btnMaximize = new Button(stage.isMaximized() ? "\u2750" : "\u25A1");   // □ ou ❐ selon l'état
         btnMaximize.setStyle(Theme.BOUTON_AGRANDIR);
         btnMaximize.setOnAction(e -> {
         boolean max = !stage.isMaximized();
@@ -33,18 +33,6 @@ public class BarreFenetre extends HBox {
         btnClose.setOnAction(e -> Platform.exit());
     
         getChildren().addAll(btnReduire, btnMaximize, btnClose);
-
-        // Déplacement de la fenêtre
-        double[] decalage = new double[2];
-
-        setOnMousePressed(e -> {
-        decalage[0] = e.getSceneX();
-        decalage[1] = e.getSceneY();
-    });
-        setOnMouseDragged(e -> {
-        stage.setX(e.getScreenX() - decalage[0]);
-        stage.setY(e.getScreenY() - decalage[1]);
-    });
 
     setOpacity(0);
     setOnMouseEntered(e -> setOpacity(1));

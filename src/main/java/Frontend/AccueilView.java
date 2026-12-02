@@ -34,7 +34,7 @@ public class AccueilView extends VBox {
 
         Label sousTitre = new Label();
         if (courant != null) {
-            String libelleRole = estGerant ? "Gérant / Administrateur" : "Agent de Guichet";
+            String libelleRole = estGerant ? "Gérant / Administrateur" : "Agent de voyage";
             sousTitre.setText("Bienvenue, " + courant.getLogin() + "  •  " + libelleRole);
         } else {
             sousTitre.setText("Bienvenue sur VoyaBus");
