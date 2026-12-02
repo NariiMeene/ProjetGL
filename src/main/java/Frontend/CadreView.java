@@ -2,7 +2,9 @@ package Frontend;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Cursor;
 import javafx.scene.Node;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.effect.DropShadow;
@@ -44,8 +46,8 @@ public class CadreView {
 
         // Fenêtre redimensionnable depuis ses bords (le déplacement se fait via la barre de navigation)
         stage.setMaximized(false);
-        stage.setMinWidth(950);
-        stage.setMinHeight(600);
+        stage.setMinWidth(600);
+        stage.setMinHeight(400);
         FenetreUtil.rendreRedimensionnable(stage, scene, root);
         return scene;
     }
@@ -58,7 +60,7 @@ public class CadreView {
 
         Label logo = new Label("VoyaBus");
         logo.setStyle(Theme.LOGO_NAV);
-        HBox.setMargin(logo, new Insets(20, 120, 0, 0));
+        HBox.setMargin(logo, new Insets(20, 30, 0, 0));
 
         boolean estGerant = Logique.AuthentificationLogique.estAdminConnecte();
 
@@ -122,7 +124,10 @@ public class CadreView {
         btnDestinations.setVisible(estGerant);
         btnDestinations.setManaged(estGerant);
 
+        // Espace libre dans la barre : toujours au moins 60 px, c'est la zone pour déplacer la fenêtre
         Region espace = new Region();
+        espace.setMinWidth(60);
+        espace.setCursor(Cursor.MOVE);
         HBox.setHgrow(espace, Priority.ALWAYS);
 
         nav.getChildren().addAll(
@@ -145,7 +150,19 @@ public class CadreView {
 
 
     public void setContenu(Node contenu) {
-        carte.setCenter(contenu);
+        // Taille minimale du contenu : en dessous, des barres de défilement apparaissent
+        if (contenu instanceof Region) {
+            Region r = (Region) contenu;
+            r.setMinHeight(520);
+            r.setMinWidth(800);
+        }
+        ScrollPane defilement = new ScrollPane(contenu);
+        defilement.setFitToWidth(true);
+        defilement.setFitToHeight(true);
+        defilement.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        defilement.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        defilement.setStyle("-fx-background-color: transparent; -fx-background: transparent;");
+        carte.setCenter(defilement);
     }
-    
+
 }

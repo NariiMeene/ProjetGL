@@ -12,9 +12,11 @@ import javafx.stage.Stage;
 // Déplacement et redimensionnement d'une fenêtre sans bordure (StageStyle.TRANSPARENT)
 public final class FenetreUtil {
 
-    // Épaisseur (en pixels) de la zone de saisie sur les bords de la fenêtre.
-    // La scène a une marge transparente de 25 px autour de la carte : cette zone est dans cette marge.
-    private static final double BORDURE = 10;
+    // Épaisseur (en pixels) de la zone de saisie, mesurée depuis le bord de la fenêtre.
+    // La scène a une marge transparente de 25 px autour de la carte. Sous Windows, les pixels
+    // totalement transparents laissent passer la souris : la zone empiète donc de 6 px sur la carte
+    // (25 + 6) pour être sûr de recevoir les événements de souris.
+    private static final double BORDURE = 31;
 
     private FenetreUtil() {
     }
@@ -48,10 +50,13 @@ public final class FenetreUtil {
         scene.addEventFilter(MouseEvent.MOUSE_MOVED, e -> {
             if (stage.isMaximized()) {
                 scene.setCursor(Cursor.DEFAULT);
+                racine.setCursor(Cursor.DEFAULT);
                 return;
             }
             calculerBords(e, scene, bords);
-            scene.setCursor(curseur(bords));
+            Cursor c = curseur(bords);
+            scene.setCursor(c);
+            racine.setCursor(c);
         });
 
         scene.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> {
